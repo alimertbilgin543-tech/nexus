@@ -1,0 +1,6 @@
+# Optional offline speech recognition. A compatible Vosk model is also needed.
+SpeechRecognition[audio,vosk]>=3.10.0
+# Optional PDF text extraction for attached files and local knowledge imports.
+pypdf>=5.0.0
+# Optional OS credential storage for OpenAI-compatible API keys.
+keyring>=25.0.0
