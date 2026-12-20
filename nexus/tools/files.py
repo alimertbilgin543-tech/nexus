@@ -170,6 +170,7 @@ class FileService:
         database: Database | None = None,
         undo_directory: str | None = None,
         tool_name: str = "dosya_yaz",
+        language: str = "tr",
         allowed_roots: Sequence[str] | None = None,
     ) -> str:
         full = FileService.resolve_user_path(filepath, allowed_roots)
@@ -252,14 +253,14 @@ class FileService:
                     os.remove(temporary_path)
 
             verb = "güncellendi" if not created else "oluşturuldu"
-            message = f"✅  Dosya {verb}: {full}"
+            message = formatted("✅  Dosya {1}: {3}", language, {"1": label(verb, language), "3": full})
             if repository is not None and record_id is not None:
                 if created:
-                    message += "\n↶ Bu dosya geri alınabilir (geri almada dosya silinir)."
+                    message += label("\n↶ Bu dosya geri alınabilir (geri almada dosya silinir).", language)
                 elif backup_skipped:
-                    message += "\n⚠️ Önceki dosya 10 MB sınırını aştığı için geri alma yedeği alınmadı."
+                    message += label("\n⚠️ Önceki dosya 10 MB sınırını aştığı için geri alma yedeği alınmadı.", language)
                 else:
-                    message += "\n↶ Önceki sürüm için geri alma kaydı oluşturuldu."
+                    message += label("\n↶ Önceki sürüm için geri alma kaydı oluşturuldu.", language)
                 pruned_paths = repository.prune_undo_records(
                     FileService._UNDO_MAX_RECORDS,
                     FileService._UNDO_MAX_BACKUP_BYTES,
@@ -286,7 +287,7 @@ class FileService:
             if os.name != "nt" and os.access(full, os.X_OK):
                 is_executable = True
             if is_executable:
-                message += "\n⚠️ Bu dosya çalıştırılabilir bir betik/dosya olabilir; Nexus dosyayı otomatik çalıştırmaz."
+                message += label("\n⚠️ Bu dosya çalıştırılabilir bir betik/dosya olabilir; Nexus dosyayı otomatik çalıştırmaz.", language)
             return message
         except (OSError, ValueError) as exc:
             if repository is not None and record_id is not None:
@@ -646,8 +647,10 @@ class FileSearchTool(_FileTool):
     def approval_text(
         self, context: ToolContext, arguments: dict[str, object], prepared: object | None = None,
     ) -> tuple[str, str]:
-        return label("🔎 DOSYA ARAMA ONAYI", getattr(context.config, "LANGUAGE", "tr")), (
-            formatted('Yapılacak işlem: İzinli klasörde dosya ve içerik arama\nUygulama yöntemi: En fazla 2.000 dosya taranır; dosya başına 1 MB ve sonuç başına 50 eşleşme sınırı uygulanır.\nKlasör: {1}\nDosya kalıbı: {3}\nİçerik: {5}', getattr(context.config, "LANGUAGE", "tr"), {'1': f'{prepared}', '3': f"{arguments.get('pattern', '*')}", '5': f"{arguments.get('content_query', '(yalnızca dosya adı)')}"})
+        language = getattr(context.config, "LANGUAGE", "tr")
+        query = arguments.get("content_query") or label("(yalnızca dosya adı)", language)
+        return label("🔎 DOSYA ARAMA ONAYI", language), (
+            formatted('Yapılacak işlem: İzinli klasörde dosya ve içerik arama\nUygulama yöntemi: En fazla 2.000 dosya taranır; dosya başına 1 MB ve sonuç başına 50 eşleşme sınırı uygulanır.\nKlasör: {1}\nDosya kalıbı: {3}\nİçerik: {5}', getattr(context.config, "LANGUAGE", "tr"), {'1': f'{prepared}', '3': f"{arguments.get('pattern', '*')}", '5': str(query)})
         )
 
     def execute(
@@ -730,9 +733,10 @@ class FileEditTool(_FileTool):
         updated = original.replace(search, replace, -1 if arguments.get("replace_all") else 1)
         import difflib
 
+        language = getattr(context.config, "LANGUAGE", "tr")
         diff = "\n".join(difflib.unified_diff(
-            original.splitlines(), updated.splitlines(), fromfile="Önceki içerik",
-            tofile="Yeni içerik", lineterm="",
+            original.splitlines(), updated.splitlines(), fromfile=label("Önceki içerik", language),
+            tofile=label("Yeni içerik", language), lineterm="",
         ))
         return {"path": path, "original": original, "updated": updated, "count": count, "diff": diff}
 

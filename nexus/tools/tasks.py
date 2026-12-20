@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nexus.core.labels import formatted, label
+from nexus.core.labels import formatted, label, recurrence_label
 from nexus.core.task_manager import TaskManager
 from nexus.tools.registry import Tool, ToolContext, register_tool
 
@@ -45,8 +45,9 @@ class ScheduleTaskTool(Tool):
             arguments.get("scheduled_at", "")
         )
         recurrence = str(arguments.get("recurrence", "")).strip().casefold()
-        return label('🗓️ PLANLI GÖREV ONAYI', getattr(context.config, "LANGUAGE", "tr")), (
-            formatted('Görev: {1}\nZaman: {3}\nTekrar: {5}\n\nİstek:\n{7}\n\nZamanı geldiğinde görevi başlatmadan önce ayrıca onayınız istenecek.', getattr(context.config, "LANGUAGE", "tr"), {'1': f'{title}', '3': f'{due}', '5': f"{recurrence or 'Tek seferlik'}", '7': f'{prompt[:1200]}'})
+        language = getattr(context.config, "LANGUAGE", "tr")
+        return label("🗓️ PLANLI GÖREV ONAYI", language), (
+            formatted('Görev: {1}\nZaman: {3}\nTekrar: {5}\n\nİstek:\n{7}\n\nZamanı geldiğinde görevi başlatmadan önce ayrıca onayınız istenecek.', getattr(context.config, "LANGUAGE", "tr"), {'1': f'{title}', '3': f'{due}', '5': recurrence_label(recurrence, language), '7': f'{prompt[:1200]}'})
         )
 
     def execute(

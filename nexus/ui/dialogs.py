@@ -39,12 +39,12 @@ from PyQt6.QtWidgets import (
 )
 
 from nexus.core.agent import NexusAgent
-from nexus.core.labels import label
+from nexus.core.labels import label, recurrence_label
 from nexus.core.languages import LANGUAGES
 from nexus.core.model_manager import ModelManager
 from nexus.tools.files import FileService
 from nexus.ui.chrome import Selector, Toggle
-from nexus.ui.i18n import LocalDialog, localize, ui
+from nexus.ui.i18n import LocalDialog, file_filter, language, localize, ui
 from nexus.ui.icons import icon
 from nexus.ui.themes import THEMES
 from nexus.ui.workers import AuditQueryThread, EmbeddingIndexThread, SystemDiagnosticsThread
@@ -171,11 +171,12 @@ class FileEditPreviewDialog(LocalDialog):
         self.allowed_roots = list(allowed_roots) if allowed_roots is not None else None
         layout = QVBoxLayout(self)
 
-        intro = QLabel(
+        intro = QLabel(ui(
             f"Kaynak: {source_path}\n"
             "Modelin önerdiği değişiklikleri inceleyin. Yeni içerik sekmesinde düzenleme yapabilir, "
             "kaydetmeden önce hedef yolu değiştirebilirsiniz."
-        )
+        ))
+        intro.setTextFormat(Qt.TextFormat.PlainText)
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
@@ -239,10 +240,10 @@ class FileEditPreviewDialog(LocalDialog):
         content = self.proposed_content
         lines = content.split("\n") if content else []
         diff = list(difflib.unified_diff(
-            self._original_lines, lines, fromfile="Önceki içerik",
-            tofile="Yeni içerik", lineterm="",
+            self._original_lines, lines, fromfile=ui("Önceki içerik"),
+            tofile=ui("Yeni içerik"), lineterm="",
         ))
-        self.diff_view.setPlainText("\n".join(diff) or "İki dosya arasında fark görünmüyor.")
+        self.diff_view.setPlainText("\n".join(diff) or ui("İki dosya arasında fark görünmüyor."))
         added = sum(line.startswith("+") for line in diff[2:])
         removed = sum(line.startswith("-") for line in diff[2:])
         parts = [f"+{added} / −{removed} satır" if diff else "Değişiklik yok"]
@@ -263,12 +264,12 @@ class FileEditPreviewDialog(LocalDialog):
                 parts.append(f"Sözdizimi hatası · Satır {exc.lineno or '?'} · {exc.msg}")
             except (RecursionError, ValueError, OverflowError):
                 parts.append("Sözdizimi kontrolü tamamlanamadı.")
-        self.review_status.setText(ui("   ·   ".join(parts)))
+        self.review_status.setText("   ·   ".join(ui(part) for part in parts))
 
     def _browse(self) -> None:
         selected, _filter = QFileDialog.getSaveFileName(
             self, ui("Düzeltilmiş dosyayı kaydet"), self.target_path,
-            "Tüm dosyalar (*.*)",
+            file_filter("Tüm dosyalar (*.*)"),
         )
         if selected:
             self.path_edit.setText(selected)
@@ -439,8 +440,8 @@ class SettingsDialog(LocalDialog):
 
         _, form = page("Bağlantı")
         self.language_box = Selector()
-        for code, language in LANGUAGES.items():
-            self.language_box.addItem(language.name, code)
+        for code, locale_info in LANGUAGES.items():
+            self.language_box.addItem(locale_info.name, code)
         self.language_box.setCurrentIndex(self.language_box.findData(agent.config.LANGUAGE))
         form.addRow("Dil", self.language_box)
 
@@ -587,9 +588,9 @@ class SettingsDialog(LocalDialog):
         ]
         for voice_id, voice_name in voices:
             self.voice_box.addItem(voice_name, voice_id)
-        for code, language in LANGUAGES.items():
+        for code, locale_info in LANGUAGES.items():
             if code != "tr":
-                self.voice_box.addItem(language.name + " · " + language.voice.split("-")[-1], language.voice)
+                self.voice_box.addItem(locale_info.name + " · " + locale_info.voice.split("-")[-1], locale_info.voice)
         if self.voice_box.findData(agent.config.VOICE_TR) < 0:
             self.voice_box.addItem(agent.config.VOICE_TR, agent.config.VOICE_TR)
         self.voice_box.setCurrentIndex(self.voice_box.findData(agent.config.VOICE_TR))
@@ -1055,7 +1056,7 @@ class TaskCenterDialog(LocalDialog):
         for task in self.memory.list_scheduled_tasks():
             local_time = str(task["scheduled_at"]).replace("T", " ")
             recurrence = str(task.get("recurrence", ""))
-            repeat_text = " · " + ui(f"Tekrar: {recurrence}") if recurrence else ""
+            repeat_text = " · " + ui(f"Tekrar: {recurrence_label(recurrence, language())}") if recurrence else ""
             item = QListWidgetItem(
                 f"{task['title']}  ·  {local_time}  ·  {ui(str(task['status']))}{repeat_text}"
             )
@@ -1322,12 +1323,12 @@ class AuditDialog(LocalDialog):
             display = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
         except (json.JSONDecodeError, TypeError, ValueError):
             display = encoded
-        QMessageBox.information(self, ui("Temizlenmiş araç argümanları"), ui(display or "{}"))
+        QMessageBox.information(self, ui("Temizlenmiş araç argümanları"), display or "{}")
 
     def _export_csv(self) -> None:
         selected, _filter = QFileDialog.getSaveFileName(
             self, ui("Denetim kayıtlarını CSV olarak kaydet"), "nexus-denetim.csv",
-            "CSV dosyaları (*.csv)",
+            file_filter("CSV dosyaları (*.csv)"),
         )
         if selected:
             self.status_label.setText(ui("CSV hazırlanıyor…"))

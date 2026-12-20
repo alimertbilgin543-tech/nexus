@@ -16,6 +16,7 @@ from PyQt6.QtGui import (
     QTextDocument,
 )
 
+from nexus.core.labels import has_attachment_label
 from nexus.markdown import code_blocks
 from nexus.tools.python import MAX_PREVIEW_IMAGE_BYTES, PREVIEW_MARKER, PREVIEW_ROOT
 from nexus.ui.i18n import ui
@@ -87,7 +88,7 @@ class TranscriptView:
         )
         can_regenerate = (
             last_answer_index is not None
-            and "ekler:" not in latest_user_text.casefold()
+            and not has_attachment_label(latest_user_text)
             and not worker_running
         )
 
@@ -149,7 +150,7 @@ class TranscriptView:
                     )))
                 else:
                     blocks.append(f"### {ui('Siz')}\n\n{content}")
-                if not worker_running and message_index == last_user_index and "ekler:" not in raw_content.casefold():
+                if not worker_running and message_index == last_user_index and not has_attachment_label(raw_content):
                     token = f"NEXUS_EDIT_{uuid.uuid4().hex}"
                     blocks.append(token)
                     replacements.append((token, action("edit", "Düzenle ve tekrar gönder")))

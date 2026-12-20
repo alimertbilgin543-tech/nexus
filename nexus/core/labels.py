@@ -6,7 +6,13 @@ from functools import lru_cache
 from nexus.core.extra_labels import EXTRA_LABELS
 from nexus.core.languages import LANGUAGES
 
-_ROWS = """İnceleme|Inspector|检查器|निरीक्षक|Inspector|Inspecteur|المعاينة|পরিদর্শক|Inspetor
+_ROWS = """Ekler:|Attachments:|附件：|अटैचमेंट:|Adjuntos:|Pièces jointes :|المرفقات:|সংযুক্তি:|Anexos:
+Saatlik|Hourly|每小时|हर घंटे|Cada hora|Toutes les heures|كل ساعة|প্রতি ঘণ্টায়|A cada hora
+Günlük|Daily|每天|प्रतिदिन|Cada día|Tous les jours|يوميًا|প্রতিদিন|Diariamente
+Haftalık|Weekly|每周|हर सप्ताह|Cada semana|Chaque semaine|أسبوعيًا|প্রতি সপ্তাহে|Semanalmente
+Evet|Yes|是|हाँ|Sí|Oui|نعم|হ্যাঁ|Sim
+Hayır|No|否|नहीं|No|Non|لا|না|Não
+İnceleme|Inspector|检查器|निरीक्षक|Inspector|Inspecteur|المعاينة|পরিদর্শক|Inspetor
 Mat siyah|Matte black|哑光黑|मैट ब्लैक|Negro mate|Noir mat|أسود مطفي|ম্যাট কালো|Preto fosco
 Beyaz|White|白色|सफ़ेद|Blanco|Blanc|أبيض|সাদা|Branco
 Nereden başlayalım?|Where shall we start?|从哪里开始？|कहाँ से शुरू करें?|¿Por dónde empezamos?|Par où commencer ?|من أين نبدأ؟|কোথা থেকে শুরু করব?|Por onde começamos?
@@ -207,6 +213,20 @@ def label(text: str, language: str) -> str:
     if language == "tr":
         return text
     return _LABELS.get(text, {}).get(language, EXTRA_LABELS.get(text, {}).get(language, text))
+
+
+_ATTACHMENT_LABELS = tuple(value.casefold() + " " for value in _LABELS["Ekler:"].values())
+
+
+def has_attachment_label(text: str) -> bool:
+    """Eski sohbetler farklı bir arayüz diliyle kaydedilmiş olabilir."""
+    folded = text.casefold()
+    return "ekler:" in folded or folded.rsplit("\n\n", 1)[-1].startswith(_ATTACHMENT_LABELS)
+
+
+def recurrence_label(value: str, language: str) -> str:
+    names = {"hourly": "Saatlik", "daily": "Günlük", "weekly": "Haftalık", "": "Tek seferlik"}
+    return label(names[value], language) if value in names else value
 
 
 @lru_cache(maxsize=1)

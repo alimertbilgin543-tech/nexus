@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
 
 from nexus.core.agent import NexusAgent
 from nexus.core.context import ContextBudget, calculate_context_budget
+from nexus.core.labels import has_attachment_label
 from nexus.core.model_manager import ModelManager
 from nexus.markdown import code_blocks
 from nexus.storage.exporters import (
@@ -65,7 +66,7 @@ from nexus.ui.dialogs import (
     TemplateLibraryDialog,
     UndoHistoryDialog,
 )
-from nexus.ui.i18n import install_qt_language, localize, ui
+from nexus.ui.i18n import file_filter, install_qt_language, localize, ui
 from nexus.ui.icons import icon
 from nexus.ui.layout import WindowLayout
 from nexus.ui.slash_commands import BUILTIN_SLASH_COMMANDS, resolve_slash_template
@@ -342,6 +343,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             preview.target_path, preview.proposed_content,
             database=self._agent.config.ensure_database(), undo_directory=self._agent.config.UNDO_DIR,
             allowed_roots=self._agent.config.ALLOWED_ROOTS,
+            language=self._agent.config.LANGUAGE,
         )
         self._status.setText(result)
 
@@ -977,7 +979,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         elif choice == "backup":
             destination, _selected_filter = QFileDialog.getSaveFileName(
                 self, ui("Nexus veritabanını yedekle"), str(Path.home() / "nexus-backup.sqlite3"),
-                "SQLite veritabanı (*.sqlite3 *.db)",
+                file_filter("SQLite veritabanı (*.sqlite3 *.db)"),
             )
             if destination:
                 confirm = QMessageBox.question(
@@ -1019,7 +1021,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         safe_name = re.sub(r'[<>:"/\\|?*]+', "-", title).strip(" .")[:70] or "sohbet"
         path, selected_filter = QFileDialog.getSaveFileName(
             self, ui("Sohbeti dışa aktar"), os.path.join(os.path.expanduser("~"), safe_name + ".md"),
-            "Markdown (*.md);;JSON (*.json);;Metin dosyası (*.txt);;HTML raporu (*.html);;ZIP paketi (*.zip)",
+            file_filter("Markdown (*.md);;JSON (*.json);;Metin dosyası (*.txt);;HTML raporu (*.html);;ZIP paketi (*.zip)"),
         )
         if not path:
             return
@@ -1086,7 +1088,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             self,
             ui("Dosya veya görsel ekle"),
             self._agent.config.ALLOWED_ROOTS[0],
-            "Desteklenen dosyalar (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.txt *.md *.csv *.tsv *.json *.py *.js *.ts *.html *.css *.xml *.yaml *.yml *.toml *.log *.sql *.c *.cpp *.h *.java *.go *.rs *.sh *.ps1 *.ini *.cfg *.pdf);;Tüm dosyalar (*.*)",
+            file_filter("Desteklenen dosyalar (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.txt *.md *.csv *.tsv *.json *.py *.js *.ts *.html *.css *.xml *.yaml *.yml *.toml *.log *.sql *.c *.cpp *.h *.java *.go *.rs *.sh *.ps1 *.ini *.cfg *.pdf);;Tüm dosyalar (*.*)"),
         )
         self._attach_paths(paths)
 
@@ -1134,10 +1136,10 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
                     continue
                 known.add(normalized)
             except OSError as exc:
-                rejected.append(f"{os.path.basename(path)}: {exc}")
+                rejected.append(f"{os.path.basename(path)}: {ui(str(exc))}")
         self._update_attachment_display()
         if rejected:
-            QMessageBox.warning(self, ui("Bazı dosyalar eklenemedi"), ui("\n".join(rejected)))
+            QMessageBox.warning(self, ui("Bazı dosyalar eklenemedi"), "\n".join(ui(item) for item in rejected))
 
     @staticmethod
     def _extract_pdf_text(path: str) -> str:
@@ -1256,7 +1258,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         if conversation is None:
             self._refresh_history()
             return
-        title = conversation.get("title") or "Bu sohbet"
+        title = conversation.get("title") or ui("Bu sohbet")
         reply = DeleteDialog.confirm(
             self,
             "Sohbeti sil",
@@ -1485,7 +1487,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         display_parts = [visible_text] if visible_text else []
         names = [item["name"] for item in self._pending_attachments]
         if names:
-            display_parts.append("Ekler: " + ", ".join(names))
+            display_parts.append(ui("Ekler:") + " " + ", ".join(names))
         display_text = "\n\n".join(display_parts)
         request_text = text or "Ekli dosyaları incele ve kısa bir özet sun."
         text_attachments = [item for item in self._pending_attachments if item["kind"] == "text"]
@@ -1613,7 +1615,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             self._status.setText("Yeniden üretilecek bir yanıt bulunamadı")
             return
         user_text = messages[last_user_index]["content"]
-        if "ekler:" in user_text.casefold():
+        if has_attachment_label(user_text):
             self._status.setText("Bu mesaj ek içeriyor; ekleri yeniden ekleyerek yeni bir istek gönderin")
             return
 
@@ -1969,7 +1971,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         paths, _selected_filter = QFileDialog.getOpenFileNames(
             self, ui("Bilgi bankasına belge ekle"),
             self._agent.config.ALLOWED_ROOTS[0] if self._agent.config.ALLOWED_ROOTS else str(Path.home()),
-            "Metin belgeleri (*.txt *.md *.markdown *.csv *.tsv *.json *.py *.js *.ts *.html *.css *.xml *.yaml *.yml *.toml *.log *.sql);;Tüm dosyalar (*.*)",
+            file_filter("Metin belgeleri (*.txt *.md *.markdown *.csv *.tsv *.json *.py *.js *.ts *.html *.css *.xml *.yaml *.yml *.toml *.log *.sql);;Tüm dosyalar (*.*)"),
         )
         indexed = 0
         for selected_path in paths:
@@ -2410,12 +2412,14 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         source_path = context["source_path"]
         source_name = context["source_name"]
         stem, extension = os.path.splitext(source_name)
+        suffix = "_duzeltilmis" if self._agent.config.LANGUAGE == "tr" else "_edited"
+        edited_name = f"{stem}{suffix}{extension}"
         default_target = os.path.join(
-            os.path.expanduser("~"), "Desktop", f"{stem}_duzeltilmis{extension}",
+            os.path.expanduser("~"), "Desktop", edited_name,
         )
         allowed_roots = self._agent.config.ALLOWED_ROOTS
         if FileService.resolve_user_path(default_target, allowed_roots) is None and allowed_roots:
-            default_target = os.path.join(allowed_roots[0], f"{stem}_duzeltilmis{extension}")
+            default_target = os.path.join(allowed_roots[0], edited_name)
         preview = FileEditPreviewDialog(
             source_path,
             context["original_content"],
@@ -2467,6 +2471,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             undo_directory=self._agent.config.UNDO_DIR,
             tool_name="dosya_yaz",
             allowed_roots=self._agent.config.ALLOWED_ROOTS,
+            language=self._agent.config.LANGUAGE,
         )
         if not result.startswith("✅"):
             QMessageBox.warning(self, ui("Dosya kaydedilemedi"), ui(result))
@@ -2479,7 +2484,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             result,
         )
         self._status.setText(f"Düzeltilmiş dosya kaydedildi: {resolved}")
-        QMessageBox.information(self, ui("Dosya kaydedildi"), ui(result))
+        QMessageBox.information(self, ui("Dosya kaydedildi"), result)
 
     def _set_busy(self, busy: bool, status: str | None = None) -> None:
         busy = busy or self._close_when_idle or any(

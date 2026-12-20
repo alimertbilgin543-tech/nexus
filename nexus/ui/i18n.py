@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from PyQt6 import sip
 from PyQt6.QtCore import QLibraryInfo, QLocale, QSignalBlocker, Qt, QTranslator
 from PyQt6.QtGui import QAction, QShowEvent
@@ -35,6 +37,21 @@ def language() -> str:
 
 def ui(text: str) -> str:
     return message(text, language())
+
+
+def file_filter(source: str) -> str:
+    """Yalnızca görünen açıklamayı çevir, uzantıları ve Qt ayraçlarını koru."""
+    originals = source.split(";;")
+    translated = ui(source).split(";;")
+    if len(originals) != len(translated):
+        return source
+    parts = []
+    for original, text in zip(originals, translated, strict=True):
+        pattern = re.search(r"\(\*[^()]*\)$", original)
+        if pattern:
+            text = re.sub(r"\([^()]*\)$", "", text).rstrip() + " " + pattern[0]
+        parts.append(text)
+    return ";;".join(parts)
 
 
 class CommonQtTranslator(QTranslator):
@@ -164,7 +181,10 @@ class StatusLabel(QLabel):
         self.setProperty("statusSource", text)
         prefix, sep, details = text.partition(" · ")
         translated = ui(text)
-        super().setText(translated if translated != text else ui(prefix) + sep + ui(details))
+        if translated == text and sep:
+            suffix = ui(sep + details)
+            translated = ui(prefix) + (suffix if suffix != sep + details else sep + ui(details))
+        super().setText(translated)
         error = text in {
             "Model hatası", ui("Model hatası"),
             "Onay zaman aşımına uğradı", ui("Onay zaman aşımına uğradı"),
