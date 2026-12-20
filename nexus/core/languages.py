@@ -20,4 +20,8 @@ LANGUAGES = {
     "ar": Language("العربية", "ar-SA", "ar-SA-ZariyahNeural"),
     "bn": Language("বাংলা", "bn-IN", "bn-IN-TanishaaNeural"),
     "pt": Language("Português", "pt-BR", "pt-BR-FranciscaNeural"),
+    "de": Language("Deutsch", "de-DE", "de-DE-KatjaNeural"),
+    "it": Language("Italiano", "it-IT", "it-IT-ElsaNeural"),
+    "ru": Language("Русский", "ru-RU", "ru-RU-SvetlanaNeural"),
+    "ja": Language("日本語", "ja-JP", "ja-JP-NanamiNeural"),
 }

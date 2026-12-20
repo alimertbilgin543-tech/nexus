@@ -1,12 +1,13 @@
 """Check offline translations and preserve the data used in tool approvals."""
 
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from nexus.core.extra_labels import EXTRA_LABELS
-from nexus.core.labels import has_attachment_label, label, message, recurrence_label
+from nexus.core.labels import _LABELS, has_attachment_label, label, message, recurrence_label
 from nexus.core.languages import LANGUAGES
 from nexus.tools.files import FileEditTool, FileSearchTool, FileService, FileWriteTool
 from nexus.tools.powershell import PowerShellTool
@@ -45,6 +46,29 @@ def test_dynamic_error_preserves_details(code: str) -> None:
 def test_catalog_has_every_language() -> None:
     for entry in EXTRA_LABELS.values():
         assert set(entry) == set(LANGUAGES) - {"tr"}
+    for entry in _LABELS.values():
+        assert set(entry) == set(LANGUAGES)
+
+
+@pytest.mark.parametrize(("code", "name", "locale", "voice"), [
+    ("de", "Deutsch", "de-DE", "de-DE-KatjaNeural"),
+    ("it", "Italiano", "it-IT", "it-IT-ElsaNeural"),
+    ("ru", "Русский", "ru-RU", "ru-RU-SvetlanaNeural"),
+    ("ja", "日本語", "ja-JP", "ja-JP-NanamiNeural"),
+])
+def test_new_languages_preserve_message_format(
+    code: str, name: str, locale: str, voice: str,
+) -> None:
+    info = LANGUAGES[code]
+    assert (info.name, info.locale, info.voice) == (name, locale, voice)
+    for catalog in (_LABELS, EXTRA_LABELS):
+        for source, entry in catalog.items():
+            translated = entry[code]
+            assert translated.strip()
+            assert sorted(re.findall(r"\{\w+\}", source)) == sorted(
+                re.findall(r"\{\w+\}", translated)
+            )
+    assert has_attachment_label("Question\n\n" + label("Ekler:", code) + " example.py")
 
 
 @pytest.mark.parametrize("code", LANGUAGES)

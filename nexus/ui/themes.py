@@ -31,6 +31,8 @@ def interface_font(language: str) -> str:
         family, filename = "Nirmala UI", "Nirmala.ttc"
     elif language == "zh":
         family, filename = "Microsoft YaHei UI", "msyh.ttc"
+    elif language == "ja":
+        family, filename = "Yu Gothic UI", "YuGothM.ttc"
     else:
         return "Segoe UI"
     if family not in QFontDatabase.families():

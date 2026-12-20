@@ -48,7 +48,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe nexus_v2_clean.py
 ```
 
-The interface initially opens in Turkish. Use the settings control at the bottom left to change the language. Select an installed model in the composer. Type a short prompt and press **Ctrl+Enter**. For a first file task, attach a sample text file and ask for a summary. Check the proposed path and content before approving any edits.
+The interface initially opens in Turkish. Use the settings control at the bottom left to select a language (13 supported, including English, German, Italian, Russian and Japanese). Select an installed model in the composer. Type a short prompt and press **Ctrl+Enter**. For a first file task, attach a sample text file and ask for a summary. Check the proposed path and content before approving any edits.
 
 For a remote model, select the OpenAI-compatible provider in settings, enter the server's API base URL (for example, `https://llm.example/v1`), model name and any required key. Use HTTPS for remote services. Keep keys out of URLs, source files and prompts.
 

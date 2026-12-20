@@ -107,7 +107,7 @@ def test_languages_and_voice_keep_draft_and_model_settings(
             titles.add(dialog.windowTitle())
             dialog.reject()
             dialog.deleteLater()
-        assert len(titles) == 9
+        assert len(titles) == len(LANGUAGES)
     finally:
         window._agent.config.LANGUAGE = "tr"
         window._apply_language()
