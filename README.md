@@ -2,7 +2,15 @@
 
 Nexus is a Windows desktop assistant for working with local models, documents and code. Start a conversation with Ollama, attach a project file, then review the proposed changes before letting Nexus write to disk.
 
-![Nexus Desktop in its matte black theme, showing the conversation list, attachment controls and model selector](docs/images/nexus.png)
+## Watch a local model edit a file
+
+In this 39-second Windows demo, we select Qwen2.5 Coder 7B in Nexus and attach `shipping.py` from a sample store. The model runs locally through Ollama with web search off.
+
+Cancelling the first proposal leaves the file untouched. We then review the diff and approve a one-character fix so orders of exactly $50 qualify for free shipping.
+
+![Nexus Desktop demo showing model selection, a file attachment, and the review and approval of a Python edit](docs/images/nexus-demo.gif)
+
+[Open the full-size GIF](docs/images/nexus-demo.gif) · [View a still screenshot](docs/images/nexus.png)
 
 ## What you can do
 
