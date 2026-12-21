@@ -30,7 +30,7 @@ def user_data_directory() -> str:
 class Config:
     """Runtime settings, with SQLite as the sole current persistence layer."""
 
-    PRIMARY_MODEL: str = "richardyoung/qwen2.5-coder-14b-instruct-abliterated:latest"
+    PRIMARY_MODEL: str = "qwen2.5:7b"
     FALLBACK_MODEL: str = "qwen2.5:7b"
     TEMPERATURE: float = 0.7
     THEME: str = "codex_dark"

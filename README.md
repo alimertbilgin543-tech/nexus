@@ -2,18 +2,23 @@
 
 Nexus is a Windows desktop assistant for working with local models, documents and code. Start a conversation with Ollama, attach a project file, then review the proposed changes before letting Nexus write to disk.
 
-## Watch a local model edit a file
+## Watch a two-file change in Nexus
 
-In this 39-second Windows demo, we select Qwen2.5 Coder 7B in Nexus and attach `shipping.py` from a sample store. The model runs locally through Ollama with web search off.
+A sample shop offers free shipping on orders of $75 or more. In this 33-second Windows recording, **Guided tasks** prepares a draft with the shipping function and its tests. Qwen2.5 Coder 7B runs locally through Ollama with automatic web search turned off.
 
-Cancelling the first proposal leaves the file untouched. We then review the diff and approve a one-character fix so orders of exactly $50 qualify for free shipping.
+![Nexus prepares a two-file draft, shows the proposed changes to shipping.py and test_shipping.py, and lets the user select files for approval](docs/images/nexus-demo.gif)
 
-![Nexus Desktop demo showing model selection, a file attachment, and the review and approval of a Python edit](docs/images/nexus-demo.gif)
+[Watch the full-size demo](docs/images/nexus-demo.gif)
 
-[Open the full-size GIF](docs/images/nexus-demo.gif) · [View a still screenshot](docs/images/nexus.png)
+The recording omits dialogs that show local paths. Both sample files stayed unchanged until the final confirmation. Nexus then wrote the two approved changes. Always check the proposed logic and run your own tests.
 
 ## What you can do
 
+- **Start a local session.** Check the Ollama connection, select an installed model and optionally grant access to a folder. Reopen the setup guide from **Tools**.
+- **Find a model.** Search the curated **Model library**, filter by family or installed models and review the approximate download size before confirming.
+- **Compare installed models.** **Tools → Model comparison** runs the same prompt sequentially with fixed settings. It reports time to first output (including thinking), generation speed, elapsed time and model VRAM allocation when available. A dash means unavailable. Loading, caching and other workloads affect timings.
+- **Draft a task.** Choose code review, PDF summary or file editing in **Guided tasks**. Edit the example prompt before sending. Right-aligned bubbles distinguish your messages from the assistant's replies.
+- **Review a group of edits.** Attach two or more complete text files in **Edit my file**. Compare each diff with its proposed content. Only checked files can be written after confirmation. The single-file preview still offers a destination picker.
 - **Work with a folder.** Search files, ask questions about documents, inspect Git changes and review file edits side by side.
 - **Keep a conversation going.** Search local history, branch an earlier reply, summarize a long thread or export it to Markdown, JSON, HTML or ZIP.
 - **Choose a model for the task.** Use Ollama or an OpenAI-compatible endpoint and assign separate models for code or images.
@@ -23,22 +28,9 @@ Cancelling the first proposal leaves the file untouched. We then review the diff
 
 Use Windows with 64-bit Python 3.13, the Python launcher (`py`) and PowerShell. Download the repository as a ZIP and extract it, or clone it with Git. Open PowerShell in the folder containing `nexus_v2_clean.py`. Keep the adjacent `nexus` package in place.
 
-### 1. Prepare a model
+### 1. Choose how to run a model
 
-Install [Ollama for Windows](https://ollama.com/download/windows), launch it and open a new PowerShell window. Check the local service and installed models.
-
-```powershell
-ollama --version
-ollama list
-```
-
-If the service is unavailable, start the Ollama app or run `ollama serve` in a separate terminal. The default local address is `http://127.0.0.1:11434`. If you do not already have a suitable model, try this example model.
-
-```powershell
-ollama pull qwen2.5:7b
-```
-
-Download size, memory use and tool support vary by model. You can skip this step if you intend to use an OpenAI-compatible server.
+For local use, install [Ollama for Windows](https://ollama.com/download/windows) and open the app. The setup guide checks the [local Ollama service](https://docs.ollama.com/windows) at `http://127.0.0.1:11434`. You can pick a model in Nexus without running any Ollama commands. Skip this step if you plan to use an OpenAI-compatible server.
 
 ### 2. Install and launch
 
@@ -48,7 +40,17 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe nexus_v2_clean.py
 ```
 
-The interface initially opens in Turkish. Use the settings control at the bottom left to select a language (13 supported, including English, German, Italian, Russian and Japanese). Select an installed model in the composer. Type a short prompt and press **Ctrl+Enter**. For a first file task, attach a sample text file and ask for a summary. Check the proposed path and content before approving any edits.
+The first launch opens the setup guide. Choose **Use model** to save your selection or **Skip** to continue. The default language is Turkish. Select English or another supported language in Settings at the bottom left. Open **Tools → Nexus first-time setup** to return to the guide. Existing profiles retain their saved preferences.
+
+If the service is offline, open Ollama and refresh. If you have no models, open **Model library**. The catalog uses rounded sizes from the official [Qwen2.5](https://ollama.com/library/qwen2.5), [Qwen2.5 Coder](https://ollama.com/library/qwen2.5-coder) and [Gemma 3](https://ollama.com/library/gemma3) pages. Open the model link to check its license and current details. Installed sizes come from the local service.
+
+Downloads require confirmation. Nexus uses the local [Ollama pull API](https://docs.ollama.com/api/pull) and shows per-layer progress when available. Stopping closes the request. Ollama may keep partial data. The free space check uses the configured model directory or the default local volume. RAM guidance compares available memory with 1.5 times the model size plus 1 GiB. This rough estimate cannot predict GPU offloading, context usage or speed.
+
+### 3. Try your first task
+
+Open **Guided tasks** on a blank conversation. Choose a task, attach files from an allowed folder and prepare the draft. Check the selected model and press **Ctrl+Enter** to send it. PDF summaries require the optional PDF reader and a text layer. For multi-file edits, incomplete model responses are rejected. Use smaller files if the request exceeds the context budget.
+
+**Recovery.** Nexus checks file hashes before applying a group and attempts to roll back earlier writes if a later write fails. Several files cannot be replaced in one atomic operation. If a file changes externally or a backup cannot be verified, review the remaining files in **Tools → File history**. Select a group entry and choose **Undo group** to restore remaining eligible files. Keep independent backups.
 
 For a remote model, select the OpenAI-compatible provider in settings, enter the server's API base URL (for example, `https://llm.example/v1`), model name and any required key. Use HTTPS for remote services. Keep keys out of URLs, source files and prompts.
 

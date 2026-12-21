@@ -581,16 +581,17 @@ class Repository:
         created: bool,
         backup_skipped: bool = False,
         backup_size: int = 0,
+        batch_id: str | None = None,
     ) -> int:
         with self.database.transaction() as connection:
             cursor = connection.execute(
                 """INSERT INTO undo_log(
                     timestamp,tool_name,target_path,backup_path,previous_sha256,new_sha256,
-                    created,backup_skipped,backup_size,undone
-                ) VALUES(?,?,?,?,?,?,?,?,?,0)""",
+                    created,backup_skipped,backup_size,undone,batch_id
+                ) VALUES(?,?,?,?,?,?,?,?,?,0,?)""",
                 (
                     _now(), tool_name, target_path, backup_path, previous_sha256,
-                    new_sha256, int(created), int(backup_skipped), max(0, int(backup_size)),
+                    new_sha256, int(created), int(backup_skipped), max(0, int(backup_size)), batch_id,
                 ),
             )
         return int(cursor.lastrowid)
@@ -609,7 +610,15 @@ class Repository:
             "backup_skipped": bool(row["backup_skipped"]),
             "backup_size": int(row["backup_size"]),
             "undone": bool(row["undone"]),
+            "batch_id": row["batch_id"],
         }
+
+    def batch_records(self, batch_id: str) -> list[dict[str, Any]]:
+        rows = self.database.connection().execute(
+            "SELECT * FROM undo_log WHERE batch_id=? AND undone=0 ORDER BY id DESC",
+            (batch_id,),
+        )
+        return [self._undo_dict(row) for row in rows]
 
     def get_latest_undo(self) -> dict[str, Any] | None:
         row = self.database.connection().execute(

@@ -221,6 +221,9 @@ class Database:
                 END;
                 """
             )
+            undo_columns = {row["name"] for row in connection.execute("PRAGMA table_info(undo_log)")}
+            if "batch_id" not in undo_columns:
+                connection.execute("ALTER TABLE undo_log ADD COLUMN batch_id TEXT")
             task_columns = {
                 str(row["name"])
                 for row in connection.execute("PRAGMA table_info(scheduled_tasks)").fetchall()

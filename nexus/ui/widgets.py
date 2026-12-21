@@ -3,7 +3,19 @@ from __future__ import annotations
 from typing import Any
 
 from PyQt6.QtCore import QByteArray, QStringListModel, Qt, pyqtSignal
-from PyQt6.QtGui import QFocusEvent, QResizeEvent
+from PyQt6.QtGui import (
+    QColor,
+    QFocusEvent,
+    QPainter,
+    QPaintEvent,
+    QResizeEvent,
+    QTextBlockFormat,
+    QTextCursor,
+    QTextDocument,
+    QTextDocumentFragment,
+    QTextFormat,
+    QTextFrameFormat,
+)
 from PyQt6.QtWidgets import QCompleter, QPlainTextEdit, QTextBrowser, QTextEdit
 
 
@@ -122,6 +134,85 @@ class ChatTextEdit(QTextEdit):
     speak_requested = pyqtSignal()
     save_code_requested = pyqtSignal(str)
     preview_requested = pyqtSignal(str)
+
+    _bubble_width = QTextFormat.Property.UserProperty.value + 1
+    _padding = 12
+    _bubble_color = QColor()
+
+    def insert_user_message(self, cursor: QTextCursor, content: str) -> None:
+        """Balonun metni ana belgede kalır. Arama, seçim ve bağlantılar korunur."""
+        body = QTextDocument()
+        body.setDefaultFont(self.document().defaultFont())
+        body.setDocumentMargin(0)
+        body.setMarkdown(content)
+        if body.isEmpty() and content.strip():
+            body.setPlainText(content)
+        block = body.begin()
+        while block.isValid():
+            fmt = block.blockFormat()
+            fmt.setTopMargin(0 if block == body.begin() else 3)
+            fmt.setBottomMargin(0)
+            fmt.setLineHeight(116, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+            QTextCursor(block).setBlockFormat(fmt)
+            block = block.next()
+
+        frame_format = QTextFrameFormat()
+        frame_format.setPadding(self._padding)
+        frame_format.setProperty(self._bubble_width, round(body.idealWidth()) + 2 * self._padding + 4)
+        cursor.removeSelectedText()
+        frame = cursor.insertFrame(frame_format)
+        frame.firstCursorPosition().insertFragment(QTextDocumentFragment(body))
+
+        # Qt çerçeveden sonra boş bir paragraf ekler. Fazladan bir satır bırakma.
+        cursor.setPosition(frame.lastPosition() + 1)
+        fmt = QTextBlockFormat()
+        fmt.setLineHeight(1, QTextBlockFormat.LineHeightTypes.FixedHeight.value)
+        cursor.setBlockFormat(fmt)
+
+    def set_bubble_color(self, color: str) -> None:
+        self._bubble_color = QColor(color)
+        self.viewport().update()
+
+    def fit_user_messages(self) -> None:
+        doc = self.document()
+        available = self.viewport().width() - 2 * doc.documentMargin()
+        if available <= 0:
+            return
+        limit = available * (0.82 if available < 520 else 0.76)
+        for frame in doc.rootFrame().childFrames():
+            fmt = frame.frameFormat()
+            if not fmt.hasProperty(self._bubble_width):
+                continue
+            width = min(limit, fmt.intProperty(self._bubble_width))
+            left = round(available - width)
+            if fmt.leftMargin() != left:
+                fmt.setLeftMargin(left)
+                frame.setFrameFormat(fmt)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self.fit_user_messages()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        doc = self.document()
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._bubble_color)
+        painter.translate(-self.horizontalScrollBar().value(), -self.verticalScrollBar().value())
+        for frame in doc.rootFrame().childFrames():
+            fmt = frame.frameFormat()
+            if not fmt.hasProperty(self._bubble_width):
+                continue
+            rect = doc.documentLayout().frameBoundingRect(frame)
+            if rect.bottom() < self.verticalScrollBar().value():
+                continue
+            if rect.top() > self.verticalScrollBar().value() + self.viewport().height():
+                break
+            rect.adjust(fmt.leftMargin(), 0, 0, 0)
+            painter.drawRoundedRect(rect, 17, 17)
+        painter.end()
+        super().paintEvent(event)
 
     def mouseReleaseEvent(self, event: Any) -> None:  # type: ignore[override]
         if event.button() == Qt.MouseButton.LeftButton:

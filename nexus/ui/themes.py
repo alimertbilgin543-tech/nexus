@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QMainWindow, QWidget
 
 THEMES = {
     "codex_dark": {
+        "bubble": "#2e2e30",
         "window": "#111112", "sidebar": "#1a1a1b", "panel": "#242425", "surface": "#303031",
         "text": "#f2f2f1", "muted": "#afafb2", "border": "#303032", "line": "#515154",
         "accent": "#f1f1ef", "accent_text": "#151516", "hover": "#d7d7d6", "selected": "#343436",
@@ -16,6 +17,7 @@ THEMES = {
         "warning": "#ffcc8b", "mark": "#96969b",
     },
     "claude_light": {
+        "bubble": "#eff0f2",
         "window": "#ffffff", "sidebar": "#f5f5f5", "panel": "#fafafa", "surface": "#efeff0",
         "text": "#1b1b1d", "muted": "#616166", "border": "#e3e3e5", "line": "#c7c7ca",
         "accent": "#202022", "accent_text": "#ffffff", "hover": "#404043", "selected": "#e7e7e9",
@@ -192,6 +194,9 @@ STYLE_TEMPLATE = """
     QCheckBox::indicator:unchecked { border-radius: 5px; border: 1px solid @muted@; background: @window@; }
     QCheckBox::indicator:unchecked:hover { border-color: @accent@; }
     QCheckBox::indicator:checked { border: 1px solid @accent@; border-radius: 5px; background: @accent@; }
+    QListWidget#reviewFiles::indicator:unchecked, QTableWidget#modelComparison::indicator:unchecked {
+        border: 1px solid @muted@; border-radius: 3px; background: @window@;
+    }
     QListWidget { outline: none; padding: 4px; }
     QListWidget#history { border: none; padding: 0; background: transparent; }
     QListWidget::item { padding: 10px; border-radius: 8px; margin: 1px 0; }

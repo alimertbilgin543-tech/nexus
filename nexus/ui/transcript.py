@@ -35,6 +35,7 @@ class TranscriptView:
         blocks: list[str] = []
         replacements: list[tuple[str, str]] = []
         image_resources: dict[str, QImage] = {}
+        user_messages: dict[str, str] = {}
         scrollbar = self._chat.verticalScrollBar()
         previous_scroll = scrollbar.value()
         keep_position = preserve_scroll and scrollbar.maximum() - previous_scroll > 24
@@ -124,6 +125,11 @@ class TranscriptView:
                     )))
                 continue
 
+            if role == "user":
+                user_token = f"NEXUS_USER_{uuid.uuid4().hex}"
+                blocks.append(user_token)
+                replacements.append((user_token, ""))
+
             content_parts: list[str] = []
             last_end = 0
             for block_data in code_blocks(raw_content):
@@ -141,15 +147,7 @@ class TranscriptView:
             content_parts.append(self._markdown_safe(raw_content[last_end:]))
             content = "".join(content_parts)
             if role == "user":
-                if raw_content and not re.search(r"[\n\r*_#\[\]~\x60<>]|^[-+>]", raw_content):
-                    token = f"NEXUS_USER_{uuid.uuid4().hex}"
-                    blocks.append(f"### {ui('Siz')}\n\n{token}")
-                    replacements.append((token, (
-                        f'<table align="right" cellspacing="0" cellpadding="13" bgcolor="{palette["selected"]}">'
-                        f'<tr><td align="left" style="color:{palette["text"]}">{html.escape(raw_content)}</td></tr></table>'
-                    )))
-                else:
-                    blocks.append(f"### {ui('Siz')}\n\n{content}")
+                user_messages[user_token] = re.sub(r"(?<!\n)\n(?!\n)", "  \n", content)
                 if not worker_running and message_index == last_user_index and not has_attachment_label(raw_content):
                     token = f"NEXUS_EDIT_{uuid.uuid4().hex}"
                     blocks.append(token)
@@ -183,7 +181,8 @@ class TranscriptView:
         document.setLayoutEnabled(False)
         try:
             self._chat.setMarkdown("\n\n".join(blocks))
-            self._format_transcript(document, replacements, image_resources)
+            self._format_transcript(document, replacements, image_resources, user_messages)
+            self._chat.fit_user_messages()
         finally:
             document.setLayoutEnabled(layout_enabled)
         if keep_position:
@@ -199,17 +198,15 @@ class TranscriptView:
 
     def _format_transcript(
         self, document: QTextDocument, replacements: list[tuple[str, str]],
-        image_resources: dict[str, QImage],
+        image_resources: dict[str, QImage], user_messages: dict[str, str],
     ) -> None:
         palette = self._active_palette
         block = document.begin()
-        user = False
         while block.isValid():
             cursor = QTextCursor(block)
             fmt = cursor.blockFormat()
-            label = fmt.headingLevel() == 3 and block.text() in {ui("Siz"), "Nexus"}
+            label = fmt.headingLevel() == 3 and block.text() == "Nexus"
             if label:
-                user = block.text() == ui("Siz")
                 fmt.setTopMargin(22)
                 fmt.setBottomMargin(9)
             else:
@@ -217,24 +214,24 @@ class TranscriptView:
                 fmt.setBottomMargin(10)
             if fmt.indent() or block.text().startswith("Düşünce ·"):
                 fmt.setBackground(QColor(palette["panel"]))
-            elif user and not block.text().startswith("NEXUS_TOOL_"):
-                is_control = label or block.text().startswith(("NEXUS_USER_", "NEXUS_EDIT_"))
-                fmt.setAlignment(Qt.AlignmentFlag.AlignRight if is_control else Qt.AlignmentFlag.AlignLeft)
-                fmt.setLeftMargin(62)
-                fmt.setRightMargin(16)
-                if not label and not block.text().startswith("NEXUS_"):
-                    fmt.setTopMargin(6)
-                    fmt.setBottomMargin(6)
+            elif block.text().startswith("NEXUS_EDIT_"):
+                fmt.setAlignment(Qt.AlignmentFlag.AlignRight)
+                fmt.setRightMargin(6)
+                fmt.setTopMargin(4)
+            elif block.text() in user_messages:
+                fmt.setTopMargin(12)
+                fmt.setBottomMargin(0)
+                fmt.setLineHeight(1, QTextBlockFormat.LineHeightTypes.FixedHeight.value)
             cursor.setBlockFormat(fmt)
             if label:
                 cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
                 style = cursor.charFormat()
                 style.setFontFamilies([self._chat.font().family()])
-                style.setFontPointSize(10 if user else 12)
+                style.setFontPointSize(12)
                 style.setFontLetterSpacing(103)
                 style.setProperty(style.Property.FontSizeAdjustment, 0)
                 style.setFontWeight(600)
-                style.setForeground(QColor(palette["muted" if user else "accent"]))
+                style.setForeground(QColor(palette["accent"]))
                 cursor.mergeCharFormat(style)
             block = block.next()
         # Yer tutucular metin sırasındadır. Her seferinde baştan tarama.
@@ -242,6 +239,10 @@ class TranscriptView:
         for token, code_html in replacements:
             cursor = document.find(token, position)
             if cursor.isNull():
+                continue
+            if token in user_messages:
+                position = cursor.selectionStart()
+                self._chat.insert_user_message(cursor, user_messages[token])
                 continue
             image = image_resources.get(token)
             if image is not None:

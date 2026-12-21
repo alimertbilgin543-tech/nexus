@@ -155,7 +155,16 @@ class WindowLayout:
         self._btn_audit.clicked.connect(self._open_audit_dialog)
         self._btn_diagnostics = QPushButton("Tanılama")
         self._btn_diagnostics.clicked.connect(self._open_system_diagnostics)
+        self._btn_guide = QPushButton("Nexus ilk kurulumu")
+        self._btn_guide.clicked.connect(self._show_setup_guide)
+        self._btn_store = QPushButton("Model mağazası")
+        self._btn_store.clicked.connect(self._open_store)
+        self._btn_batch = QPushButton("Ekleri birlikte düzenle")
+        self._btn_batch.clicked.connect(lambda: self._send(edit_all=True))
+        self._btn_benchmark = QPushButton("Model karşılaştırması")
+        self._btn_benchmark.clicked.connect(self._open_benchmark)
         tools = self._action_menu("Araçlar", [
+            self._btn_guide, self._btn_store, self._btn_benchmark, self._btn_batch,
             self._btn_knowledge, self._btn_templates, self._btn_diagnostics,
             self._btn_undo, self._btn_undo_history, self._btn_audit,
         ])
@@ -412,6 +421,9 @@ class WindowLayout:
         welcome_layout.addStretch(2)
         self._cover = Cover()
         welcome_layout.addWidget(self._cover)
+        self._starter = QPushButton("Başlangıç akışları", objectName="secondaryButton")
+        self._starter.clicked.connect(self._open_starter)
+        welcome_layout.addWidget(self._starter, alignment=Qt.AlignmentFlag.AlignHCenter)
         self._start_actions: list[QPushButton] = []
         for title, glyph, keys, callback in (
             ("Dosya ekle", "attach", "Ctrl+O", self._attach_files),
@@ -692,6 +704,7 @@ class WindowLayout:
         apply_palette(palette, self._STYLE_TEMPLATE, self._agent.config.LANGUAGE)
         family = interface_font(self._agent.config.LANGUAGE)
         self._chat.setFont(QFont(family, 11))
+        self._chat.set_bubble_color(palette['bubble'])
         logo = icon("brand", palette["accent"], palette["mark"])
         self.setWindowIcon(logo)
         self._brand_mark.setPixmap(logo.pixmap(23, 23))

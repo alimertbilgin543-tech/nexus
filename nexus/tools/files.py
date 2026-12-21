@@ -170,20 +170,27 @@ class FileService:
         database: Database | None = None,
         undo_directory: str | None = None,
         tool_name: str = "dosya_yaz",
+        expected_sha256: str | None = None,
+        batch_id: str | None = None,
         language: str = "tr",
         allowed_roots: Sequence[str] | None = None,
     ) -> str:
         full = FileService.resolve_user_path(filepath, allowed_roots)
         if full is None:
             return "HATA: Dosya yolu izinli çalışma alanlarının dışında veya henüz klasör izni tanımlanmadı."
+        if expected_sha256 is not None and (full != filepath or not os.path.isfile(full)):
+            return "HATA: Onay sırasında hedef dosya değişti; güvenlik için geri alma durduruldu."
         backup_path: str | None = None
         record_id: int | None = None
         restore_path = ""
         repository = Repository(database) if database is not None else None
         created = not os.path.exists(full)
+        if expected_sha256 is not None and created:
+            return "HATA: Yalnızca normal dosyalar güncellenebilir."
         backup_skipped = False
         backup_size = 0
         previous_sha256: str | None = None
+        replaced = False
         new_sha256 = hashlib.sha256(content.encode("utf-8")).hexdigest()
         try:
             parent = os.path.dirname(full)
@@ -195,6 +202,10 @@ class FileService:
                     return "HATA: Yalnızca normal dosyalar güncellenebilir."
                 backup_size = os.path.getsize(full)
                 previous_sha256 = FileService._hash_file(full)
+                if expected_sha256 is not None and (
+                    previous_sha256 != expected_sha256 or backup_size > FileService._UNDO_MAX_FILE_BYTES
+                ):
+                    return "HATA: Dosya yedeklenirken içerik değişti; yazma işlemi iptal edildi."
                 if backup_size > FileService._UNDO_MAX_FILE_BYTES:
                     backup_skipped = True
                     backup_size = 0
@@ -225,7 +236,7 @@ class FileService:
                     new_sha256,
                     created=created,
                     backup_skipped=backup_skipped,
-                    backup_size=backup_size,
+                    backup_size=backup_size, batch_id=batch_id,
                 )
             temporary_path = ""
             try:
@@ -244,9 +255,11 @@ class FileService:
                 if created:
                     if os.path.lexists(full):
                         raise OSError("Hedef dosya yazma sırasında başka bir işlem tarafından oluşturuldu.")
-                elif FileService._hash_file(full) != previous_sha256:
+                elif (FileService.resolve_user_path(full, allowed_roots) != full
+                      or FileService._hash_file(full) != previous_sha256):
                     raise OSError("Hedef dosya yazma hazırlanırken değişti; üzerine yazılmadı.")
                 os.replace(temporary_path, full)
+                replaced = True
                 temporary_path = ""
             finally:
                 if temporary_path and os.path.exists(temporary_path):
@@ -290,10 +303,14 @@ class FileService:
                 message += label("\n⚠️ Bu dosya çalıştırılabilir bir betik/dosya olabilir; Nexus dosyayı otomatik çalıştırmaz.", language)
             return message
         except (OSError, ValueError) as exc:
+            # A batch handles late failures as a group. Keep the verified backup
+            # and undo row so an intervening external edit cannot be overwritten.
+            if batch_id and replaced:
+                return f"Dosya yazma hatası: {exc}"
             if repository is not None and record_id is not None:
                 repository.delete_undo_record(record_id)
             try:
-                current_matches_write = (
+                current_matches_write = replaced and (
                     os.path.isfile(full) and FileService._hash_file(full) == new_sha256
                 )
                 if created and current_matches_write:
@@ -336,7 +353,7 @@ class FileService:
         target = FileService.resolve_user_path(
             str(record.get("target_path", "")), allowed_roots,
         )
-        if target is None:
+        if target is None or (record.get("batch_id") and target != record.get("target_path")):
             return "HATA: Geri alma hedefi izinli çalışma alanlarının dışında."
         temporary_path = ""
         try:
@@ -369,9 +386,13 @@ class FileService:
                     temporary.flush()
                     os.fsync(temporary.fileno())
                 shutil.copystat(backup_path, temporary_path)
+                if FileService._hash_file(temporary_path) != previous_sha256:
+                    raise OSError("Geri alma yedeği değişti.")
+                if FileService.resolve_user_path(target, allowed_roots) != target:
+                    raise OSError("Hedef dosya değişti.")
                 latest_sha256 = FileService._hash_file(target) if os.path.isfile(target) else None
                 if latest_sha256 != expected_current_sha256:
-                    return "HATA: Onay sırasında hedef dosya değişti; güvenlik için geri alma durduruldu."
+                    raise OSError("Onay sırasında hedef dosya değişti; güvenlik için geri alma durduruldu.")
                 os.replace(temporary_path, target)
                 temporary_path = ""
                 action = "önceki dosya sürümü geri yüklendi"

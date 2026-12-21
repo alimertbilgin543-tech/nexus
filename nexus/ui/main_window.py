@@ -157,7 +157,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._thinking_by_conv: dict[str, str] = {}
         self._answer_started_by_conv: dict[str, bool] = {}
         self._voice_error_by_conv: dict[str, str] = {}
-        self._file_edit_by_task: dict[str, dict[str, str]] = {}
+        self._file_edit_by_task: dict[str, dict[str, Any]] = {}
         self._scheduled_task_by_conv: dict[str, str] = {}
         self._available_models: list[str] = []
         self._history_refresh_timer = QTimer(self)
@@ -184,7 +184,6 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._task_timer.timeout.connect(self._check_scheduled_tasks)
         self._task_timer.start()
         QTimer.singleShot(1500, self._check_scheduled_tasks)
-        QTimer.singleShot(0, self._ensure_workspace_roots)
         QTimer.singleShot(0, self._check_connection)
 
     # ── UI kurulumu ──────────────────────────────────────────────────────────
@@ -902,28 +901,66 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._status.setText(f"Yanıt sıcaklığı: {self._agent.config.TEMPERATURE:.2f}")
 
     def _show_setup_guide(self) -> None:
-        model_name = self._agent.config.FALLBACK_MODEL
-        dialog = QMessageBox(self)
-        dialog.setWindowTitle(ui("Nexus ilk kurulumu"))
-        dialog.setIcon(QMessageBox.Icon.Information)
-        dialog.setText(ui("Yerel model bağlantısını hazırlayın"))
-        dialog.setInformativeText(ui(
-            "1. Ollama’yı resmi kaynağından kurup başlatın.\n"
-            "2. Aşağıdaki komutla önerilen modeli indirin.\n"
-            "3. İndirme bitince Nexus’ta bağlantıyı yenileyin.\n\n"
-            f"Model: {model_name}\n\n"
-            "Komut İstemi veya terminalde çalıştırın:"
-        ))
-        dialog.setDetailedText(f"ollama pull {model_name}\nollama serve")
-        copy_button = dialog.addButton(ui("Model komutunu kopyala"), QMessageBox.ButtonRole.ActionRole)
-        refresh_button = dialog.addButton(ui("Bağlantıyı yenile"), QMessageBox.ButtonRole.ActionRole)
-        dialog.addButton(QMessageBox.StandardButton.Close)
-        dialog.exec()
-        if dialog.clickedButton() == copy_button:
-            QApplication.clipboard().setText(f"ollama pull {model_name}")
-            self._status.setText("Model kurulum komutu panoya kopyalandı")
-        elif dialog.clickedButton() == refresh_button:
+        from nexus.ui.catalog import SetupDialog
+
+        config = self._agent.config
+        dialog = SetupDialog(self, self._agent.model, config.ALLOWED_ROOTS)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.info:
+                return
+            if dialog.folder and not config.ALLOWED_ROOTS:
+                self._apply_allowed_roots([dialog.folder])
+            model = dialog.combo.currentText()
+            if model not in dialog.info.models:
+                return
+            self._on_connection_checked(list(dialog.info.models), "")
+            index = self._model_selector.findData(model)
+            if index >= 0:
+                self._model_selector.setCurrentIndex(index)
+                if model == self._agent.model and config.PRIMARY_MODEL != model:
+                    config.PRIMARY_MODEL = model
+                    config.save_settings()
+        finally:
+            dialog.deleteLater()
             self._check_connection()
+
+    def _open_store(self) -> None:
+        from nexus.ui.catalog import StoreDialog
+
+        dialog = StoreDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+        self._check_connection()
+
+    def _open_starter(self) -> None:
+        from nexus.ui.starter import StarterDialog
+
+        if self._input.toPlainText().strip() or self._pending_attachments:
+            QMessageBox.information(self, ui("Başlangıç akışları"), ui("Önce mevcut taslağı gönderin veya temizleyin."))
+            return
+        config = self._agent.config
+        if not config.ALLOWED_ROOTS:
+            self._ensure_workspace_roots()
+        if not config.ALLOWED_ROOTS:
+            return
+        dialog = StarterDialog(self, config.ALLOWED_ROOTS, self._TEXT_EXTENSIONS)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            if self._input.toPlainText() or self._pending_attachments:
+                return
+            self._attach_paths(dialog.paths)
+            if (len(self._pending_attachments) != len(dialog.paths)
+                    or any(not a.get("content", "").strip() for a in self._pending_attachments)):
+                self._clear_attachments()
+                QMessageBox.warning(self, ui("Dosya içeriği eksik"), ui("Dosya içeriği eksik"))
+                return
+            for item in self._pending_attachments:
+                item["starter"] = dialog.mode()
+            self._input.setPlainText(dialog.prompt.toPlainText().strip())
+            self._input.setFocus()
+        finally:
+            dialog.deleteLater()
 
     def _open_privacy_controls(self) -> None:
         if any(
@@ -1119,7 +1156,12 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
                     self._pending_attachments.append({"kind": "image", "path": path, "name": os.path.basename(path)})
                 elif extension in self._TEXT_EXTENSIONS:
                     if extension == ".pdf":
-                        content = self._extract_pdf_text(path)
+                        try:
+                            content = self._extract_pdf_text(path)
+                        except ValueError:
+                            raise
+                        except Exception as exc:
+                            raise ValueError("Dosya içeriği eksik") from exc
                     else:
                         with open(path, "rb") as fh:
                             content = fh.read(self._MAX_ATTACHMENT_BYTES + 1).decode("utf-8", errors="replace")
@@ -1135,7 +1177,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
                     rejected.append(f"{os.path.basename(path)}: bu dosya biçimi desteklenmiyor")
                     continue
                 known.add(normalized)
-            except OSError as exc:
+            except (OSError, ValueError) as exc:
                 rejected.append(f"{os.path.basename(path)}: {ui(str(exc))}")
         self._update_attachment_display()
         if rejected:
@@ -1473,7 +1515,12 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             return
         self._send()
 
-    def _send(self) -> None:
+    def _send(self, *, edit_all: bool = False) -> None:
+        from nexus.core.batch_edits import Source, build_prompt, validate
+
+        if edit_all and (not self._input.toPlainText().strip() or len(self._pending_attachments) < 2):
+            QMessageBox.information(self, ui("Ekleri birlikte düzenle"), ui("İstem ve en az iki tam metin dosyası gerekli."))
+            return
         visible_text = self._input.toPlainText().strip()
         if not visible_text and not self._pending_attachments:
             return
@@ -1491,9 +1538,31 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         display_text = "\n\n".join(display_parts)
         request_text = text or "Ekli dosyaları incele ve kısa bir özet sun."
         text_attachments = [item for item in self._pending_attachments if item["kind"] == "text"]
-        file_edit_requested = bool(text_attachments) and self._is_file_edit_request(visible_text)
+        modes = {item.get("starter") for item in self._pending_attachments}
+        guided = next(iter(modes)) if len(modes) == 1 else None
+        file_edit_requested = bool(text_attachments) and (
+            guided == "edit" if guided else self._is_file_edit_request(visible_text)
+        )
         file_edit_attachment: dict[str, Any] | None = None
-        if file_edit_requested:
+        sources: tuple[Source, ...] = ()
+        if edit_all or (file_edit_requested and len(text_attachments) > 1):
+            if (len(text_attachments) != len(self._pending_attachments)
+                    or any(a.get("truncated") or a["name"].lower().endswith(".pdf")
+                           or "\x00" in a["content"] for a in text_attachments)):
+                QMessageBox.warning(self, ui("Dosya içeriği eksik"), ui("İstem ve en az iki tam metin dosyası gerekli."))
+                return
+            sources = tuple(Source(a["path"], a["content"]) for a in text_attachments)
+            config = self._agent.config
+            try:
+                validate(sources, config.ALLOWED_ROOTS)
+            except (ValueError, OSError):
+                QMessageBox.warning(self, ui("Dosya düzenleme"), ui("Çakışma. Güncel dosyaları ve yedekleri kontrol edin."))
+                return
+            request_text = build_prompt(text, sources)
+            if len(request_text) * 2 > (config.NUM_CTX - 512) * config.TOKEN_CHAR_RATIO:
+                QMessageBox.warning(self, ui("Dosya düzenleme"), ui("Bağlam yetersiz. Daha küçük dosyalar seçin."))
+                return
+        elif file_edit_requested:
             if len(self._pending_attachments) != 1:
                 QMessageBox.information(
                     self,
@@ -1519,7 +1588,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
                     "Daha küçük bir dosya veya yalnızca gerekli bölümü içeren bir kopya ekleyin."),
                 )
                 return
-        if text_attachments:
+        if text_attachments and not sources:
             if file_edit_attachment is not None:
                 request_text = self._build_file_edit_prompt(text, file_edit_attachment)
             else:
@@ -1535,11 +1604,16 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             request_text, image_paths=image_paths, display_text=display_text,
             temporary_image_paths=temporary_paths,
             intent_override=(
-                "CODE" if file_edit_attachment is not None
+                "CODE" if sources or file_edit_attachment is not None or guided == "review"
+                else "CHAT" if guided == "summary"
                 else "GIT_OPS" if command == "git-incele" else None
             ),
         ):
-            if file_edit_attachment is not None and self._worker is not None:
+            if sources and self._worker is not None:
+                self._file_edit_by_task[self._worker.task_id] = {
+                    "conversation_id": self._worker.conversation_id, "sources": sources, "response": "",
+                }
+            elif file_edit_attachment is not None and self._worker is not None:
                 self._file_edit_by_task[self._worker.task_id] = {
                     "conversation_id": self._worker.conversation_id,
                     "source_path": str(file_edit_attachment["path"]),
@@ -2123,6 +2197,15 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
     def _open_audit_dialog(self) -> None:
         AuditDialog(self._agent.memory, self).exec()
 
+    def _open_benchmark(self) -> None:
+        from nexus.ui.benchmark import BenchmarkDialog
+
+        dialog = BenchmarkDialog(self, self._agent.config.MODEL_START_TIMEOUT)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+
     def _open_system_diagnostics(self) -> None:
         SystemDiagnosticsDialog(self._agent, self).exec()
 
@@ -2398,6 +2481,25 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             return
         self._file_edit_by_task.pop(task_id)
         response = context.get("response", "")
+        if sources := context.get("sources"):
+            from nexus.core.batch_edits import parse_response
+            from nexus.ui.batch_review import BatchReviewDialog
+
+            try:
+                changes = parse_response(sources, response)
+            except ValueError:
+                QMessageBox.warning(self, ui("Dosya önerisi tamamlanamadı"), ui("Eksik veya geçersiz öneri. Dosyalar değişmedi."))
+                return
+            if changes:
+                review = BatchReviewDialog(self._agent.memory, changes, self)
+                try:
+                    review.exec()
+                finally:
+                    review.deleteLater()
+            else:
+                QMessageBox.information(self, ui("Dosya düzenleme"), ui("İki dosya arasında fark görünmüyor."))
+            return
+
         proposed_content = self._extract_edited_file_content(response)
         if proposed_content is None:
             QMessageBox.warning(
@@ -2518,6 +2620,10 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._btn_templates.setEnabled(not busy)
         self._btn_undo.setEnabled(not busy)
         self._btn_undo_history.setEnabled(not busy)
+        for button in (self._btn_guide, self._btn_store, self._starter):
+            button.setEnabled(not busy)
+        self._btn_batch.setEnabled(not busy)
+        self._btn_benchmark.setEnabled(not busy)
         self._btn_audit.setEnabled(not busy)
         self._btn_setup_guide.setEnabled(not busy)
         self._btn_export.setEnabled(not busy)

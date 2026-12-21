@@ -454,6 +454,53 @@ def test_preview_follows_manual_edits(window: NexusWindow) -> None:
     preview.close()
 
 
+def test_user_bubbles_reflow_and_keep_search_and_actions(window: NexusWindow) -> None:
+    window.resize(1220, 760)
+    window._display_messages = [
+        {"role": "user", "content": "Dosyayı incele.\n\nEkler: notlar.md"},
+        {"role": "assistant", "content": "İlk yanıt"},
+        {"role": "user", "content": "**İkinci** satır\n" + "uzun" * 50},
+        {"role": "assistant", "content": "Son yanıt"},
+    ]
+    window._render_chat()
+    QApplication.processEvents()
+    chat = window._chat
+    doc = chat.document()
+    first, second = doc.rootFrame().childFrames()
+    assert doc.find("notlar.md").currentFrame() == first
+    assert doc.find("İkinci").currentFrame() == second
+    assert doc.find("İlk yanıt").currentFrame() == doc.rootFrame()
+    assert doc.find("Son yanıt").currentFrame() == doc.rootFrame()
+    assert first.frameFormat().leftMargin() > second.frameFormat().leftMargin() > 0
+    assert "nexus-edit:latest" in doc.toHtml() and "nexus-regenerate:latest" in doc.toHtml()
+    assert "NEXUS_" not in chat.toPlainText()
+    window._chat_search_input.setText("notlar.md")
+    assert len(window._chat_search_matches) == 1
+
+    old_margin = first.frameFormat().leftMargin()
+    window.resize(860, 650)
+    QApplication.processEvents()
+    assert 0 < first.frameFormat().leftMargin() < old_margin
+    assert chat.horizontalScrollBar().maximum() == 0
+    assert doc.documentLayout().frameBoundingRect(second).bottom() < (
+        doc.documentLayout().blockBoundingRect(doc.find("Son yanıt").block()).top()
+    )
+
+
+def test_user_code_block_stays_inside_bubble(window: NexusWindow) -> None:
+    window._display_messages = [
+        {"role": "user", "content": "Kodu incele\n~~~python\nprint(42)\n~~~"},
+        {"role": "assistant", "content": "Sonuç 42."},
+    ]
+    window._render_chat()
+    doc = window._chat.document()
+    bubble, = doc.rootFrame().childFrames()
+    assert doc.find("print(42)").currentFrame().parentFrame() == bubble
+    assert doc.find("Sonuç 42.").currentFrame() == doc.rootFrame()
+    assert list(window._code_copy_payloads.values()) == ["print(42)"]
+    assert "nexus-copy:" in doc.toHtml() and "nexus-save-code:" in doc.toHtml()
+
+
 def test_shared_nested_code_fences_and_copy_links(window: NexusWindow) -> None:
     inner = "Başlık\n~~~py\nprint('merhaba')\n~~~\nSon"
     message = f"~~~~markdown\n{inner}\n~~~~"
@@ -569,3 +616,36 @@ def test_model_error_has_failure_status(window: NexusWindow) -> None:
     window._on_worker_finished()
     assert window._status.text() == "Model hatası"
     assert window._status.property("error") and window._btn_send.isEnabled()
+
+
+def test_attached_group_routes_to_review_only(
+    window: NexusWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from nexus.ui.batch_review import BatchReviewDialog
+
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: pytest.fail(str(args[-1])))
+    paths = [tmp_path / "a.py", tmp_path / "b.py"]
+    for path in paths:
+        path.write_bytes(b"old")
+    window._attach_paths([str(p) for p in paths])
+    window._input.setPlainText("İkisini de düzelt")
+    cid = window._display_conversation_id
+
+    def start(prompt: str, **kwargs: object) -> bool:
+        assert kwargs["intent_override"] == "CODE"
+        assert "file-1" in prompt and "file-2" in prompt
+        window._worker = SimpleNamespace(task_id="two", conversation_id=cid)
+        return True
+
+    monkeypatch.setattr(window, "_start_request", start)
+    window._send()
+    window._worker = None
+    context = window._file_edit_by_task["two"]
+    assert len(context["sources"]) == 2
+    context["response"] = "~~~file-1\nnew\n~~~\n~~~file-2\nupdated\n~~~"
+    seen = []
+    monkeypatch.setattr(BatchReviewDialog, "exec", lambda dialog: seen.extend(dialog.changes))
+    window._show_file_edit_preview("two")
+    assert [c.proposed for c in seen] == ["new", "updated"]
+    assert all(p.read_bytes() == b"old" for p in paths)
+    assert not window._file_edit_by_task

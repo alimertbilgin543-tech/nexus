@@ -1095,6 +1095,22 @@ class UndoHistoryDialog(LocalDialog):
         close_button.clicked.connect(self.accept)
         layout.addWidget(close_button)
 
+        self.restore = QPushButton("Grubu geri al")
+        self.restore.hide()
+        layout.insertWidget(2, self.restore)
+        self.record_list.currentItemChanged.connect(
+            lambda item: self.restore.setVisible(bool(item and item.data(Qt.ItemDataRole.UserRole + 1)))
+        )
+
+        def restore() -> None:
+            from nexus.ui.batch_review import restore_group
+
+            item = self.record_list.currentItem()
+            if item and (group := item.data(Qt.ItemDataRole.UserRole + 1)):
+                if restore_group(self, memory, group):
+                    self.accept()
+
+        self.restore.clicked.connect(restore)
         records = memory.list_undo_records(20)
         for record in records:
             timestamp = str(record.get("timestamp", "")).replace("T", " ")[:19]
@@ -1113,6 +1129,9 @@ class UndoHistoryDialog(LocalDialog):
                 f"Hedef: {target}\nDurum: {state}"
             )
             item.setData(Qt.ItemDataRole.UserRole, int(record["id"]))
+            if record.get("batch_id") and not record.get("undone"):
+                item.setData(Qt.ItemDataRole.UserRole + 1, record["batch_id"])
+                item.setText(f"{ui('Grup')} {record['batch_id'][:6]}   ·   {item.text()}")
             self.record_list.addItem(item)
         if not records:
             item = QListWidgetItem(ui("Henüz dosya değişikliği kaydı yok."))
