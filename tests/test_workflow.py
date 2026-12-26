@@ -649,3 +649,39 @@ def test_attached_group_routes_to_review_only(
     assert [c.proposed for c in seen] == ["new", "updated"]
     assert all(p.read_bytes() == b"old" for p in paths)
     assert not window._file_edit_by_task
+
+
+def test_license_dialog_displays_gpl_and_notices(window: NexusWindow) -> None:
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QPlainTextEdit
+
+    from nexus.core.labels import label
+
+    app = QApplication.instance()
+    previous = window._agent.config.LANGUAGE
+    try:
+        for code in LANGUAGES:
+            window._agent.config.LANGUAGE = code
+            window._apply_language()
+            captured = {}
+
+            def read_dialog():
+                dialog = app.activeModalWidget()
+                if dialog:
+                    text = dialog.findChild(QPlainTextEdit, "licenseText")
+                    if text:
+                        captured["title"] = dialog.windowTitle()
+                        captured["text"] = text.toPlainText()
+                        captured["readonly"] = text.isReadOnly()
+                    dialog.accept()
+
+            QTimer.singleShot(0, read_dialog)
+            window._btn_license.click()
+            assert label("Lisans ve telif", code) in captured["title"]
+            assert captured["readonly"]
+            assert "GNU GENERAL PUBLIC LICENSE" in captured["text"]
+            assert "GNU General Public License version 3" in captured["text"]
+            assert "Third-party notices" in captured["text"]
+    finally:
+        window._agent.config.LANGUAGE = previous
+        window._apply_language()

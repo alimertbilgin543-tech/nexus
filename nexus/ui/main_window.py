@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
 
 from nexus.core.agent import NexusAgent
 from nexus.core.context import ContextBudget, calculate_context_budget
+from nexus.core.edition import VOICE_UNAVAILABLE, is_text_beta
 from nexus.core.labels import has_attachment_label
 from nexus.core.model_manager import ModelManager
 from nexus.markdown import code_blocks
@@ -216,11 +217,11 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._agent.config.save_settings()
 
     def _on_auto_web_changed(self, enabled: bool) -> None:
-        self._agent.config.AUTO_WEB_SEARCH = bool(enabled)
+        self._agent.config.AUTO_WEB_SEARCH = bool(enabled) and not is_text_beta()
         self._agent.config.save_settings()
         self._status.setText(
             "Web doğrulaması açık: yalnızca güncellik gerektiren sorular aranacak" if enabled
-            else "Web doğrulaması kapalı: yanıtlar yerel modelden alınacak"
+            else "Otomatik web doğrulaması kapalı. Açık web istekleri ve ağ kullanan araçlar çalışabilir."
         )
 
     def _refresh_context_budget(self) -> None:
@@ -381,6 +382,9 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         )
 
     def _speak_latest_answer(self) -> None:
+        if is_text_beta():
+            self._status.setText(VOICE_UNAVAILABLE)
+            return
         if self._speak_worker is not None and self._speak_worker.isRunning():
             return
         conversation_id = self._display_conversation_id
@@ -434,7 +438,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._btn_stop_audio.setVisible(generation_audio or spoken_answer)
 
     def _set_auto_tts(self, enabled: bool) -> None:
-        self._agent.config.VOICE_RESPONSE_ENABLED = bool(enabled)
+        self._agent.config.VOICE_RESPONSE_ENABLED = bool(enabled) and not is_text_beta()
         self._agent.config.save_settings()
 
     def _setup_system_tray(self) -> None:
@@ -551,6 +555,9 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             self._listen()
 
     def _set_hands_free(self, enabled: bool) -> None:
+        if is_text_beta() and enabled:
+            self._hands_free_checkbox.setChecked(False)
+            return
         self._hands_free_timer.stop()
         self._hands_free_pending_text = ""
         self._hands_free_active = bool(enabled)
@@ -899,6 +906,36 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._agent.config.TEMPERATURE = min(2.0, max(0.0, float(value)))
         self._agent.config.save_settings()
         self._status.setText(f"Yanıt sıcaklığı: {self._agent.config.TEMPERATURE:.2f}")
+
+    def _open_license_dialog(self) -> None:
+        from nexus import __version__
+        from nexus.ui.i18n import LocalDialog
+
+        dialog = LocalDialog(self)
+        dialog.setWindowTitle(f"Nexus Desktop {__version__} — {ui('Lisans ve telif')}")
+        dialog.resize(780, 580)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(24, 20, 24, 20)
+        heading = QLabel(f"Nexus Desktop {__version__} · GPLv3")
+        heading.setObjectName("dialogTitle")
+        layout.addWidget(heading)
+        detail = QPlainTextEdit(dialog)
+        detail.setReadOnly(True)
+        detail.setObjectName("licenseText")
+        detail.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        root = Path(__file__).resolve().parents[2]
+        texts = []
+        notices = "TEXT_BETA_NOTICES.md" if is_text_beta() else "THIRD_PARTY_NOTICES.md"
+        for filename in ("NOTICE", "LICENSE", notices):
+            path = root / filename
+            if path.is_file():
+                texts.append(path.read_text(encoding="utf-8"))
+        detail.setPlainText("\n\n".join(texts))
+        layout.addWidget(detail, 1)
+        close = QPushButton(ui("Kapat"))
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec()
 
     def _show_setup_guide(self) -> None:
         from nexus.ui.catalog import SetupDialog
@@ -1820,6 +1857,9 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._status.setText("Ekran görüntüsü eklendi; mesajınızı yazıp gönderebilirsiniz")
 
     def _listen(self) -> None:
+        if is_text_beta():
+            self._status.setText(VOICE_UNAVAILABLE)
+            return
         if self._close_when_idle or self._speak_worker is not None or self._undo_worker is not None:
             return
         if ((self._worker and self._worker.isRunning())
@@ -1973,8 +2013,8 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._temperature_control.blockSignals(False)
         self._agent.config.VOICE_TR = voice
         self._agent.config.SPEECH_BACKEND = speech_backend
-        self._agent.config.VOICE_RESPONSE_ENABLED = voice_response
-        self._auto_tts_checkbox.setChecked(voice_response)
+        self._agent.config.VOICE_RESPONSE_ENABLED = voice_response and not is_text_beta()
+        self._auto_tts_checkbox.setChecked(self._agent.config.VOICE_RESPONSE_ENABLED)
         self._agent.config.LANGUAGE = str(dialog.language_box.currentData())
         if self._agent.config.MODEL_START_TIMEOUT != dialog.timeout_box.value():
             self._agent.config.MODEL_START_TIMEOUT = dialog.timeout_box.value()
@@ -2608,7 +2648,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
                else "Nexus’a mesaj yazın…")
         )
         self._btn_screenshot.setEnabled(not busy)
-        self._btn_listen.setEnabled(not busy)
+        self._btn_listen.setEnabled(not busy and not is_text_beta())
         for action in self._start_actions:
             action.setEnabled(not busy)
         self._btn_attach.setEnabled(not busy)
@@ -2620,7 +2660,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
         self._btn_templates.setEnabled(not busy)
         self._btn_undo.setEnabled(not busy)
         self._btn_undo_history.setEnabled(not busy)
-        for button in (self._btn_guide, self._btn_store, self._starter):
+        for button in (self._btn_guide, self._btn_store, self._starter, self._btn_license):
             button.setEnabled(not busy)
         self._btn_batch.setEnabled(not busy)
         self._btn_benchmark.setEnabled(not busy)
@@ -2637,7 +2677,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             self._btn_check_connection.setEnabled(not busy and not self._close_when_idle)
             self._btn_settings.setEnabled(not busy and not self._close_when_idle)
         self._theme_box.setEnabled(not busy)
-        self._auto_web_checkbox.setEnabled(not busy)
+        self._auto_web_checkbox.setEnabled(not busy and not is_text_beta())
         listen_or_summary_running = bool(
             (self._listen_worker and self._listen_worker.isRunning())
             or (self._summary_worker and self._summary_worker.isRunning())

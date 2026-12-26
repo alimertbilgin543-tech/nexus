@@ -65,7 +65,7 @@ from nexus.ui.workers import WorkerThread
 def test_router_and_dynamic_search_languages(
     prompt: str, expected_intent: str, needs_search: bool,
 ) -> None:
-    router = IntentRouter(Config(), "unused-offline-model")
+    router = IntentRouter(Config(AUTO_WEB_SEARCH=True), "unused-offline-model")
     assert router.route(prompt)["type"] == expected_intent
     assert router.needs_dynamic_search(prompt) is needs_search
 

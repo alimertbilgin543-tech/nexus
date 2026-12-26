@@ -14,3 +14,10 @@ If a credential may have been exposed, revoke or rotate it at the provider immed
 - For sensitive work, use a trusted local model, disable automatic web search and avoid external tools, hosted models and online voice services. Review attached files and retrieved context before sending.
 - Store API keys through the settings panel. Use HTTPS for remote providers. Verify the endpoint before entering a key. Older unscoped credentials are not reused automatically.
 - Protect the local data directory, undo copies, audio cache and exports using operating system access controls. SQLite records may include sensitive tool results and prompts. Do not assume the database is encrypted.
+
+
+## Network access
+
+New full-edition profiles start with automatic web checks disabled; stored full-edition choices are restored. The portable text beta disables general web search and voice features and uses a separate local profile. Explicit URL reading and weather requests contact external services. Remote Ollama or OpenAI-compatible endpoints receive the context sent to them. Model downloads contact the registry. Online speech recognition and Edge text-to-speech transmit audio or text. Configured MCP servers and approved commands can use the network.
+
+For offline work use an installed local model and local tools, avoid external providers, web and online speech. Nexus does not enforce an operating-system network sandbox.

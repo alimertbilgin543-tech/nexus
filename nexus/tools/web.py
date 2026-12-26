@@ -9,6 +9,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
+from nexus.core.edition import SEARCH_UNAVAILABLE, is_text_beta
 from nexus.tools.registry import Tool, ToolContext, register_tool
 
 try:
@@ -51,6 +52,8 @@ class WebService:
 
     @staticmethod
     def web_search(query: str) -> str:
+        if is_text_beta():
+            return SEARCH_UNAVAILABLE
         if DDGS is None:
             return "❌  DuckDuckGo modülü eksik — `pip install ddgs` ile kur."
         query = query.strip()

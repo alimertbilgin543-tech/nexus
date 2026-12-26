@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
 )
 
 from nexus.core.agent import NexusAgent
+from nexus.core.edition import VOICE_UNAVAILABLE, is_text_beta
 from nexus.core.labels import label, recurrence_label
 from nexus.core.languages import LANGUAGES
 from nexus.core.model_manager import ModelManager
@@ -56,7 +57,7 @@ class PrivacyDialog(LocalDialog):
     def __init__(self, parent: QWidget, database: str, note_count: int) -> None:
         super().__init__(parent)
         self.setWindowTitle("Gizlilik ve yerel veriler")
-        self.resize(550, 380)
+        self.resize(550, 440)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(26, 22, 26, 22)
         layout.setSpacing(15)
@@ -69,6 +70,10 @@ class PrivacyDialog(LocalDialog):
         ) + f": {note_count}")
         info.setWordWrap(True)
         layout.addWidget(info)
+        network = QLabel("Web ve hava durumu araçları, uzaktaki modeller, model indirme, çevrimiçi ses ve MCP ağ erişimi kullanabilir.")
+        network.setObjectName("description")
+        network.setWordWrap(True)
+        layout.addWidget(network)
         path = QPlainTextEdit()
         path.setReadOnly(True)
         path.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
@@ -612,6 +617,13 @@ class SettingsDialog(LocalDialog):
         self.voice_response_box = Toggle("Yanıtları sesli oku")
         self.voice_response_box.setChecked(agent.config.VOICE_RESPONSE_ENABLED)
         form.addRow("Sesli yanıt", self.voice_response_box)
+        if is_text_beta():
+            hint = QLabel(VOICE_UNAVAILABLE)
+            hint.setWordWrap(True)
+            form.addRow(hint)
+            for control in (self.voice_box, self.pause_box, self.speech_box, self.voice_response_box):
+                control.setEnabled(False)
+                control.setToolTip(VOICE_UNAVAILABLE)
 
         self.close_to_tray_box = Toggle("Pencere kapatılınca sistem tepsisinde çalışmaya devam et")
         self.close_to_tray_box.setChecked(agent.config.CLOSE_TO_TRAY)

@@ -255,6 +255,10 @@ class IntentRouter:
             m       = re.search(r"\{.*?\}", content, re.DOTALL)
             data    = json.loads(m.group(0) if m else content)
             intent  = str(data.get("type", "CHAT")).upper()
+            # Explicit web requests were handled above. A classifier suggestion
+            # must respect the user's automatic web-search setting.
+            if intent == "WEB_SEARCH" and not self.config.AUTO_WEB_SEARCH:
+                intent = "CHAT"
             cmplx   = str(data.get("complexity", "SIMPLE")).upper()
             return {
                 "type":       intent if intent in self.config.VALID_INTENTS else "CHAT",

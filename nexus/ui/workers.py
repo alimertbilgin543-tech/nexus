@@ -15,6 +15,7 @@ from PyQt6.QtCore import QObject, QThread, pyqtSignal
 from nexus.core.agent import NexusAgent
 from nexus.core.cancellation import CancellationEvent
 from nexus.core.diagnostics import collect_system_diagnostics
+from nexus.core.edition import is_text_beta
 from nexus.core.labels import message as local_message
 from nexus.core.memory import MemoryManager
 from nexus.core.model_manager import ModelManager
@@ -102,7 +103,7 @@ class WorkerThread(QThread):
         first_chunk_at: float | None = None
         last_chunk_at: float | None = None
 
-        if self.agent.config.VOICE_RESPONSE_ENABLED:
+        if self.agent.config.VOICE_RESPONSE_ENABLED and not is_text_beta():
             queue_size = max(1, min(int(self.agent.config.AUDIO_QUEUE_MAX), 100))
             voice_queue = queue.Queue(maxsize=queue_size)
 

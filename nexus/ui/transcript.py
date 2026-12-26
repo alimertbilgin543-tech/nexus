@@ -16,6 +16,7 @@ from PyQt6.QtGui import (
     QTextDocument,
 )
 
+from nexus.core.edition import is_text_beta
 from nexus.core.labels import has_attachment_label
 from nexus.markdown import code_blocks
 from nexus.tools.python import MAX_PREVIEW_IMAGE_BYTES, PREVIEW_MARKER, PREVIEW_ROOT
@@ -171,7 +172,9 @@ class TranscriptView:
                         f'text-decoration:none; font-size:9pt;">{ui("Yanıtı kopyala")}</a>'
                     ]
                     if can_regenerate and message_index == last_answer_index:
-                        links.extend((action("regenerate", "Yeniden üret"), action("speak", "Sesli oku")))
+                        links.append(action("regenerate", "Yeniden üret"))
+                        if not is_text_beta():
+                            links.append(action("speak", "Sesli oku"))
                     blocks.append(token)
                     replacements.append((token, " &nbsp; · &nbsp; ".join(links)))
         self._reading_area.update_entries(self._display_conversation_id, entries)

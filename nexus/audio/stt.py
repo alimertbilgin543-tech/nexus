@@ -6,9 +6,13 @@ import sys
 import threading
 from typing import Any
 
-import speech_recognition as sr
+try:
+    import speech_recognition as sr
+except ImportError:
+    sr = None
 
 from nexus.core.config import Config
+from nexus.core.edition import VOICE_UNAVAILABLE, is_text_beta
 from nexus.core.languages import LANGUAGES
 
 
@@ -71,6 +75,8 @@ class STTService:
     ) -> str:
         if cancel_event is not None and cancel_event.is_set():
             return ""
+        if is_text_beta() or sr is None:
+            raise RuntimeError(VOICE_UNAVAILABLE)
         recognizer = sr.Recognizer()
         recognizer.operation_timeout = 15
         try:

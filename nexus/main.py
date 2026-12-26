@@ -7,6 +7,7 @@ from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QApplication
 
+from nexus import __version__
 from nexus.core.config import Config
 from nexus.ui.main_window import NexusWindow
 
@@ -21,8 +22,10 @@ def main() -> None:
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
     app = QApplication(sys.argv)
     app.setApplicationName("Nexus Desktop")
+    app.setApplicationVersion(__version__)
     fresh = first_launch(Config())
     window = NexusWindow()
+    window.setWindowTitle(f"Nexus Desktop {__version__}")
     window.show()
     if fresh:
         QTimer.singleShot(0, window._show_setup_guide)

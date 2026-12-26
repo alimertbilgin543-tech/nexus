@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nexus.core.config import Config
+from nexus.core.edition import VOICE_UNAVAILABLE, is_text_beta
 
 
 @dataclass(frozen=True)
@@ -151,6 +152,9 @@ def collect_system_diagnostics(
         ("vosk", "Yerel ses tanıma", "pip install SpeechRecognition[vosk]"),
     )
     for package, label, install_hint in optional:
+        if package == "vosk" and is_text_beta():
+            checks.append(DiagnosticCheck(label, "Eksik", VOICE_UNAVAILABLE, VOICE_UNAVAILABLE))
+            continue
         present = has_package(package)
         checks.append(DiagnosticCheck(
             label,
@@ -164,7 +168,7 @@ def collect_system_diagnostics(
         Path(os.path.realpath(os.path.expanduser(os.path.expandvars(configured_model_path))))
         if configured_model_path else Path(__file__).resolve().parents[2] / "model"
     )
-    if has_package("vosk") and not model_path.is_dir():
+    if not is_text_beta() and has_package("vosk") and not model_path.is_dir():
         checks[-1] = DiagnosticCheck(
             "Yerel ses tanıma", "Uyarı", f"Vosk kurulu ancak model klasörü bulunamadı: {model_path}",
             "VOSK_MODEL_PATH ortam değişkenini indirilen model klasörüne ayarlayın.",
@@ -176,6 +180,9 @@ def collect_system_diagnostics(
         f"Git bulundu: {git}" if git else "Git PATH içinde bulunamadı.",
         "Git for Windows kurun ve PATH'e ekleyin." if not git else "Kurulum gerekmiyor.",
     ))
+    if is_text_beta():
+        checks.append(DiagnosticCheck("Mikrofon", "Eksik", VOICE_UNAVAILABLE, VOICE_UNAVAILABLE))
+        return checks
     try:
         devices = list_microphones()
         if devices:

@@ -9,17 +9,20 @@ from pathlib import Path
 
 import httpx
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from nexus.core.batch_edits import Change, Source, apply_batch, parse_response, undo_batch
 from nexus.core.benchmark import OPTIONS, compare, local_model, measure
 from nexus.core.config import Config
+from nexus.core.labels import label
+from nexus.core.languages import LANGUAGES
 from nexus.core.memory import MemoryManager
 from nexus.tools.files import FileService
 from nexus.ui import batch_review, benchmark
 from nexus.ui.dialogs import UndoHistoryDialog
+from nexus.ui.i18n import install_qt_language
 
 
 @pytest.fixture
@@ -238,3 +241,59 @@ def test_benchmark_close_cancels(qt_app: object, monkeypatch: pytest.MonkeyPatch
         if view.worker is None:
             break
     assert view.worker is None and not view.isVisible()
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_localized_batch_confirmation_reject_apply_conflict_and_undo(
+    qt_app: QApplication, memory: MemoryManager, changes: list[Change],
+    monkeypatch: pytest.MonkeyPatch, code: str,
+) -> None:
+    original_language = qt_app.property("nexusLanguage")
+    qt_app.setProperty("nexusLanguage", code)
+    install_qt_language(code)
+    parent = QWidget()
+    paths = [Path(change.source.path) for change in changes[:2]]
+    reports = []
+    dialogs = []
+    monkeypatch.setattr(batch_review, "report", lambda _, result: reports.append(result.status))
+
+    def answer(button: QMessageBox.StandardButton) -> None:
+        box = QApplication.activeModalWidget()
+        if isinstance(box, QMessageBox):
+            dialogs.append((box.windowTitle(), box.text(), box.defaultButton().text()))
+            box.button(button).click()
+
+    try:
+        review = batch_review.BatchReviewDialog(memory, changes[:2], parent)
+        review.show()
+        for index in range(2):
+            review.files.item(index).setCheckState(Qt.CheckState.Checked)
+        assert review.apply.text() == label("Seçilenleri uygula", code)
+        QTimer.singleShot(0, lambda: answer(QMessageBox.StandardButton.No))
+        review.apply.click()
+        assert all(path.read_text() == "old" for path in paths)
+        assert not memory.list_undo_records()
+        assert dialogs[-1][0] == label("Dosyanın üzerine yazılsın mı?", code)
+        assert all(str(path) in dialogs[-1][1] for path in paths)
+        assert dialogs[-1][2]
+        QTimer.singleShot(0, lambda: answer(QMessageBox.StandardButton.Yes))
+        review.apply.click()
+        assert reports == ["saved"]
+        assert [path.read_text() for path in paths] == [change.proposed for change in changes[:2]]
+        group = memory.list_undo_records()[0]["batch_id"]
+        paths[1].write_text("external", encoding="utf-8")
+        QTimer.singleShot(0, lambda: answer(QMessageBox.StandardButton.Yes))
+        batch_review.restore_group(parent, memory, group)
+        assert reports[-1] == "conflict"
+        assert paths[0].read_text() == changes[0].proposed
+        assert paths[1].read_text() == "external"
+        assert dialogs[-1][0] == label("Grubu geri al", code)
+        paths[1].write_text(changes[1].proposed, encoding="utf-8")
+        QTimer.singleShot(0, lambda: answer(QMessageBox.StandardButton.Yes))
+        batch_review.restore_group(parent, memory, group)
+        assert reports[-1] == "undone"
+        assert all(path.read_text() == "old" for path in paths)
+        review.close()
+    finally:
+        parent.close()
+        qt_app.setProperty("nexusLanguage", original_language)
+        install_qt_language(str(original_language or "tr"))

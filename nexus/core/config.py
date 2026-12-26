@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from nexus.core.edition import is_text_beta
 from nexus.core.languages import LANGUAGES
 from nexus.storage.db import Database
 from nexus.storage.migration import migrate_legacy_json, migrate_undo_log
@@ -21,7 +22,8 @@ def user_data_directory() -> str:
     """Return a stable, per-user data directory on Windows, macOS, and Linux."""
     if os.name == "nt":
         base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
-        return os.path.join(base, "Nexus") if base else os.path.join(os.path.expanduser("~"), "AppData", "Local", "Nexus")
+        name = "NexusTextBeta" if is_text_beta() else "Nexus"
+        return os.path.join(base, name) if base else os.path.join(os.path.expanduser("~"), "AppData", "Local", name)
     base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
     return os.path.join(base, "nexus")
 
@@ -34,7 +36,7 @@ class Config:
     FALLBACK_MODEL: str = "qwen2.5:7b"
     TEMPERATURE: float = 0.7
     THEME: str = "codex_dark"
-    AUTO_WEB_SEARCH: bool = True
+    AUTO_WEB_SEARCH: bool = False
     NUM_CTX: int = 8192
     NUM_PREDICT: int = 2048
     MULTI_AGENT_ENABLED: bool = False
@@ -129,7 +131,7 @@ class Config:
                 self.THEME = "codex_dark" if theme == "graphite" else theme
             auto_web = values.get("auto_web_search")
             if isinstance(auto_web, bool):
-                self.AUTO_WEB_SEARCH = auto_web
+                self.AUTO_WEB_SEARCH = auto_web and not is_text_beta()
             voice = values.get("voice")
             if isinstance(voice, str) and voice.strip():
                 self.VOICE_TR = voice.strip()
@@ -138,7 +140,7 @@ class Config:
                 self.SPEECH_BACKEND = backend
             voice_response = values.get("voice_response_enabled")
             if isinstance(voice_response, bool):
-                self.VOICE_RESPONSE_ENABLED = voice_response
+                self.VOICE_RESPONSE_ENABLED = voice_response and not is_text_beta()
             try:
                 self.NUM_CTX = min(131072, max(1024, int(values.get("num_ctx", self.NUM_CTX))))
             except (TypeError, ValueError) as exc:

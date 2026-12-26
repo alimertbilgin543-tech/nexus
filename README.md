@@ -1,6 +1,10 @@
 # Nexus Desktop
 
-Nexus is a Windows desktop assistant for working with local models, documents and code. Start a conversation with Ollama, attach a project file, then review the proposed changes before letting Nexus write to disk.
+Nexus helps Windows users work with local Ollama models and review proposed file edits before applying them.
+
+**Version 0.1.0-beta.1 · Portable text beta · Windows x64 · GPLv3**
+
+This release candidate focuses on local text conversations, the model library, file review, approval and group undo. The portable text beta excludes voice and general web search. URL reading, weather, PDF text extraction, Git tools and configured remote providers remain available. The complete source edition is preserved; optional native speech packages are not distributed as part of this beta. Check [GitHub Releases](https://github.com/alimertbilgin543-tech/nexus/releases) for the verified portable ZIP, corresponding source and SHA256 checksums. If the beta is not listed, run the project from source. See the [changelog](CHANGELOG.md) and [beta test guide](docs/beta-testing.md).
 
 ## Watch a two-file change in Nexus
 
@@ -26,6 +30,19 @@ The recording omits dialogs that show local paths. Both sample files stayed unch
 
 ## Quick start on Windows
 
+### System requirements
+
+- Windows 11 x64 is the tested beta target. Ollama supports Windows 10 22H2 and newer; Nexus has not yet been tested on Windows 10.
+- The Windows executable requires the free [Microsoft Visual C++ Redistributable (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). Install it directly from Microsoft before starting Nexus on a new system that does not already have the runtime.
+- Ollama must be installed separately for local inference. Its Windows installation requires approximately 4 GB plus space for downloaded models. Qwen2.5 Coder 7B requires about 4.7 GB of download space. RAM/VRAM and speed vary by hardware, model and context.
+- Git is optional. The portable beta uses Qt Widgets raster painting and excludes the Mesa software OpenGL fallback. The full source edition supports optional microphone and Vosk model setup.
+
+### Run the executable
+
+When a beta release is available, obtain the portable Windows x64 ZIP and `SHA256SUMS.txt` from that release. Verify the ZIP checksum with `Get-FileHash -Algorithm SHA256 .\NexusDesktop-beta.1-win-x64.zip`. Extract the entire ZIP to a writable folder and keep the `_internal` directory next to `NexusDesktop.exe`. Complete the Microsoft runtime prerequisite if needed. Start the app as a standard user. Choose an installed model and review the setup guide. Python is bundled. The beta executable is unsigned; Windows may display a publisher reputation warning. Use the official repository release and check the published SHA256 before running.
+
+### Run from source
+
 Use Windows with 64-bit Python 3.13, the Python launcher (`py`) and PowerShell. Download the repository as a ZIP and extract it, or clone it with Git. Open PowerShell in the folder containing `nexus_v2_clean.py`. Keep the adjacent `nexus` package in place.
 
 ### 1. Choose how to run a model
@@ -40,7 +57,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe nexus_v2_clean.py
 ```
 
-The first launch opens the setup guide. Choose **Use model** to save your selection or **Skip** to continue. The default language is Turkish. Select English or another supported language in Settings at the bottom left. Open **Tools → Nexus first-time setup** to return to the guide. Existing profiles retain their saved preferences.
+The first launch opens the setup guide. Choose **Use model** to save your selection or **Skip** to continue. The default language is Turkish. Select English or another supported language in Settings at the bottom left. Open **Tools → Nexus first-time setup** to return to the guide. The portable edition uses a separate `%LOCALAPPDATA%\NexusTextBeta` profile. Existing full-edition profiles retain their saved preferences.
 
 If the service is offline, open Ollama and refresh. If you have no models, open **Model library**. The catalog uses rounded sizes from the official [Qwen2.5](https://ollama.com/library/qwen2.5), [Qwen2.5 Coder](https://ollama.com/library/qwen2.5-coder) and [Gemma 3](https://ollama.com/library/gemma3) pages. Open the model link to check its license and current details. Installed sizes come from the local service.
 
@@ -54,7 +71,7 @@ Open **Guided tasks** on a blank conversation. Choose a task, attach files from 
 
 For a remote model, select the OpenAI-compatible provider in settings, enter the server's API base URL (for example, `https://llm.example/v1`), model name and any required key. Use HTTPS for remote services. Keep keys out of URLs, source files and prompts.
 
-### Optional components
+### Optional components (full source edition)
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-optional.txt
@@ -75,9 +92,9 @@ These packages add PDF text extraction, microphone support, Vosk speech recognit
 
 ## Data and permissions
 
-Nexus stores conversations, settings and audit records in `%LOCALAPPDATA%\Nexus` on Windows. Treat this directory and exported conversations as private. The optional keyring stores keys per endpoint. When the keyring is unavailable, a newly entered key stays in memory for the session. Users upgrading from the older shared key entry need to enter their key again for the intended endpoint.
+The full source edition stores conversations, settings and audit records in `%LOCALAPPDATA%\Nexus` on Windows. Treat this directory and exported conversations as private. The optional keyring stores keys per endpoint. When the keyring is unavailable, a newly entered key stays in memory for the session. Users upgrading from the older shared key entry need to enter their key again for the intended endpoint.
 
-**Local model inference does not guarantee offline operation.** Automatic web search is enabled by default. Web tools, remote providers, speech services and configured MCP servers can send data outside your computer. Automatic speech recognition can fall back to Google, and text-to-speech uses an online service. Review [security guidance](SECURITY.md) before using confidential material or running generated code.
+Automatic web checks are disabled for new full-edition profiles. The portable text beta does not enable general web search or online speech services. Saved full-edition choices are preserved. Explicit URL reading, web search (full source edition) and weather requests can reach external services. Remote model endpoints may receive prompts, attachments and retrieved context. Model downloads use the Ollama registry, the full source edition can fall back to Google speech recognition, and Edge TTS sends text to an online speech service. Configured MCP servers and approved commands may also access the network. Use an installed local model and local tools for offline work. See [security guidance](SECURITY.md).
 
 ## Run the checks
 
@@ -94,14 +111,23 @@ Remove-Item Env:QT_QPA_PLATFORM
 
 The tests use simulated model responses and temporary data. Some filesystem checks depend on Windows permissions. The test summary lists any skips. Run the desktop app outside offscreen mode for an interactive check.
 
-## Build a Windows executable
+## Build the portable text beta
+
+Use 64-bit CPython 3.13.2 and the pinned text-beta build environment.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pyinstaller
-.\.venv\Scripts\python.exe -m PyInstaller --noconfirm NexusDesktop.spec
+py -3.13 -m venv .venv-beta
+.\.venv-beta\Scripts\python.exe -m pip install -r requirements-build-text-win-x64.txt
+.\.venv-beta\Scripts\python.exe -m pip check
+.\.venv-beta\Scripts\python.exe -m PyInstaller --noconfirm --clean --workpath build/beta-work --distpath build/beta-candidate NexusDesktopTextBeta.spec
+Get-FileHash -Algorithm SHA256 .\build\beta-candidate\NexusDesktop\NexusDesktop.exe
 ```
 
-The build produces `dist\NexusDesktop.exe`. Model weights and the Ollama service are separate from the executable.
+The portable directory is built in `build/beta-candidate/NexusDesktop`. Keep the executable and its sibling `_internal` directory together. Exact package versions are pinned. Independent builds have not been established to be byte-identical. Ollama and its model weights are separate. The build excludes Microsoft runtime DLLs. The official redistributable is a separate prerequisite.
+
+## License
+
+Nexus Desktop project code is licensed under [GNU GPL version 3 only](LICENSE) (SPDX identifier `GPL-3.0-only`). See [NOTICE](NOTICE) and [text-beta third-party distribution information](TEXT_BETA_NOTICES.md) and [full-source dependency information](THIRD_PARTY_NOTICES.md). The exact source and build recipe for every distributed beta must be made available under the applicable terms. See the [Qt library replacement guide](docs/portable-relink.md) for the portable DLL layout and a reproducible replacement test.
 
 ## Project map
 

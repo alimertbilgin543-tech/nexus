@@ -9,6 +9,7 @@ build/
 dist/
 *.spec
 !NexusDesktop.spec
+!NexusDesktopTextBeta.spec
 
 # Virtual environments
 .venv/

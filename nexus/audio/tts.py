@@ -9,10 +9,15 @@ import threading
 import time
 from collections.abc import Generator
 
-import edge_tts
-import pygame
+try:
+    import edge_tts
+    import pygame
+except ImportError:
+    edge_tts = None
+    pygame = None
 
 from nexus.core.config import Config
+from nexus.core.edition import VOICE_UNAVAILABLE, is_text_beta
 
 
 class TTSService:
@@ -51,6 +56,9 @@ class TTSService:
         self, text_gen: Generator[str, None, None],
         cancel_event: threading.Event | None = None,
     ) -> bool:
+        if is_text_beta() or pygame is None or edge_tts is None:
+            self.last_error = VOICE_UNAVAILABLE
+            return False
         lock_deadline = time.monotonic() + 15
         while not self._speak_lock.acquire(timeout=0.2):
             if cancel_event is not None and cancel_event.is_set():

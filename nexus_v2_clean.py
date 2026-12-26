@@ -33,7 +33,10 @@ def _prepare_bundle() -> Path:
     package_dir = Path(__file__).resolve().parent / "nexus"
     source_available = package_dir.is_dir()
     digest = _bundle_digest(package_dir)[:20]
-    cache_root = Path(tempfile.gettempdir()) / "nexus-desktop"
+    from nexus.core.edition import is_text_beta
+
+    cache_name = "nexus-desktop-text-beta" if is_text_beta() else "nexus-desktop"
+    cache_root = Path(tempfile.gettempdir()) / cache_name
     current = cache_root / digest
     cache_root.mkdir(parents=True, exist_ok=True)
     if not source_available:

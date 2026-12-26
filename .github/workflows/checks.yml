@@ -2,7 +2,7 @@ name: Windows checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/text-beta-release']
   pull_request:
     branches: [main]
 
@@ -27,3 +27,36 @@ jobs:
       - run: python -m pip check
       - run: python -m ruff check nexus tests nexus_v2_clean.py
       - run: python -m pytest -q -rs
+
+  portable-text:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.2'
+      - run: python -m pip install -r requirements-build-text-win-x64.txt
+      - run: python -m pip check
+      - run: python -m PyInstaller --noconfirm --clean --distpath build/text-beta-ci --workpath build/text-beta-ci-work NexusDesktopTextBeta.spec
+      - name: Verify portable binary and raster renderer
+        shell: pwsh
+        run: |
+          $root = Resolve-Path build/text-beta-ci/NexusDesktop
+          $blocked = Get-ChildItem -LiteralPath $root -File -Recurse | Where-Object {
+            $_.Name -match '^(opengl32sw\.dll|libvosk|libstdc\+\+|libgcc_s|libwinpthread|vcruntime|msvcp140|ucrtbase|api-ms-win-|flac-win|primp|_portaudio)'
+          }
+          if ($blocked) { throw "Unexpected native dependency in portable package" }
+          $probe = Join-Path $env:RUNNER_TEMP "nexus-portable-probe.py"
+          Copy-Item tests/portable_beta_probe.py $probe
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "nexus-portable-profile"
+          $p = Start-Process -FilePath (Join-Path $root "NexusDesktop.exe") -ArgumentList @("--nexus-python-worker", ('"' + $probe + '"')) -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Portable probe failed (exit $($p.ExitCode))" }
+          $output = Get-Content -Raw (Join-Path $env:RUNNER_TEMP ".nexus_stdout.txt")
+          if ($output -notmatch "SVG default size: 12x9" -or $output -notmatch "Portable text beta raster and dependency probe passed") { throw "Unexpected probe result" }
+          Write-Output $output

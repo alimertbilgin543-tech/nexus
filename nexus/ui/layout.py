@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
     QWidgetAction,
 )
 
+from nexus.core.edition import SEARCH_UNAVAILABLE, VOICE_UNAVAILABLE, is_text_beta
 from nexus.ui.chrome import (
     ConnectionLabel,
     ConversationTitle,
@@ -155,6 +156,8 @@ class WindowLayout:
         self._btn_audit.clicked.connect(self._open_audit_dialog)
         self._btn_diagnostics = QPushButton("Tanılama")
         self._btn_diagnostics.clicked.connect(self._open_system_diagnostics)
+        self._btn_license = QPushButton("Lisans ve telif")
+        self._btn_license.clicked.connect(self._open_license_dialog)
         self._btn_guide = QPushButton("Nexus ilk kurulumu")
         self._btn_guide.clicked.connect(self._show_setup_guide)
         self._btn_store = QPushButton("Model mağazası")
@@ -164,7 +167,7 @@ class WindowLayout:
         self._btn_benchmark = QPushButton("Model karşılaştırması")
         self._btn_benchmark.clicked.connect(self._open_benchmark)
         tools = self._action_menu("Araçlar", [
-            self._btn_guide, self._btn_store, self._btn_benchmark, self._btn_batch,
+            self._btn_guide, self._btn_store, self._btn_benchmark, self._btn_batch, self._btn_license,
             self._btn_knowledge, self._btn_templates, self._btn_diagnostics,
             self._btn_undo, self._btn_undo_history, self._btn_audit,
         ])
@@ -644,6 +647,17 @@ class WindowLayout:
         self._response_menu.addAction(self._hands_free_checkbox)
         self._auto_tts_checkbox.toggled.connect(self._refresh_response_options)
         self._hands_free_checkbox.toggled.connect(self._refresh_response_options)
+        if is_text_beta():
+            self._btn_listen.setEnabled(False)
+            self._btn_listen.setToolTip(VOICE_UNAVAILABLE)
+            for action in (self._auto_tts_checkbox, self._hands_free_checkbox):
+                action.setEnabled(False)
+                action.setToolTip(VOICE_UNAVAILABLE)
+            self._auto_web_checkbox.setEnabled(False)
+            self._auto_web_checkbox.setToolTip(SEARCH_UNAVAILABLE)
+            notice = QLabel(VOICE_UNAVAILABLE, objectName="description")
+            notice.setWordWrap(True)
+            composer_layout.addWidget(notice)
         self._refresh_response_options()
         bottom.addLayout(warning_row)
         bottom.addLayout(context_row)
