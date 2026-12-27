@@ -4,17 +4,25 @@ Nexus helps Windows users work with local Ollama models and review proposed file
 
 **Version 0.1.0-beta.1 · Portable text beta · Windows x64 · GPLv3**
 
-This release candidate focuses on local text conversations, the model library, file review, approval and group undo. The portable text beta excludes voice and general web search. URL reading, weather, PDF text extraction, Git tools and configured remote providers remain available. The complete source edition is preserved; optional native speech packages are not distributed as part of this beta. Check [GitHub Releases](https://github.com/alimertbilgin543-tech/nexus/releases) for the verified portable ZIP, corresponding source and SHA256 checksums. If the beta is not listed, run the project from source. See the [changelog](CHANGELOG.md) and [beta test guide](docs/beta-testing.md).
+**[Download v0.1.0-beta.1 for Windows 11 x64](https://github.com/alimertbilgin543-tech/nexus/releases/tag/v0.1.0-beta.1)** · [Portable ZIP](https://github.com/alimertbilgin543-tech/nexus/releases/download/v0.1.0-beta.1/NexusDesktop-beta.1-win-x64.zip) · [SHA256 checksums](https://github.com/alimertbilgin543-tech/nexus/releases/download/v0.1.0-beta.1/SHA256SUMS.txt)
+
+Use the portable text beta for local conversations, model downloads through Ollama, and review of proposed file edits. Voice and general web search are unavailable in this package. The full edition is available from source.
+
+[Quick start](#quick-start-on-windows) · [First-user test guide](docs/beta-testing.md)
 
 ## Watch a two-file change in Nexus
 
-A sample shop offers free shipping on orders of $75 or more. In this 33-second Windows recording, **Guided tasks** prepares a draft with the shipping function and its tests. Qwen2.5 Coder 7B runs locally through Ollama with automatic web search turned off.
+The existing 33-second recording uses a fictional shop and Qwen2.5 Coder 7B running locally in Ollama.
 
-![Nexus prepares a two-file draft, shows the proposed changes to shipping.py and test_shipping.py, and lets the user select files for approval](docs/images/nexus-demo.gif)
+1. Attach `shipping.py` and `test_shipping.py` through **Guided tasks → Edit my file**.
+2. Ask Nexus to make shipping free for orders of $75 or more and update the matching test.
+3. Inspect the proposed changes in both diffs, select the files, and confirm the edit.
 
-[Watch the full-size demo](docs/images/nexus-demo.gif)
+![A Nexus session showing two attached Python files, their proposed diffs, and the file selection controls for approval](docs/images/nexus-demo.gif)
 
-The recording omits dialogs that show local paths. Both sample files stayed unchanged until the final confirmation. Nexus then wrote the two approved changes. Always check the proposed logic and run your own tests.
+[Open the full-size demo](docs/images/nexus-demo.gif) · [Copy the sample files and try reject, approve and undo](docs/beta-testing.md#try-the-two-file-edit)
+
+The recording shows the review-and-apply flow. The written guide covers the confirmation, rejection and undo steps. Both sample files stayed unchanged until the final confirmation in the recorded run.
 
 ## What you can do
 
@@ -30,40 +38,30 @@ The recording omits dialogs that show local paths. Both sample files stayed unch
 
 ## Quick start on Windows
 
-### System requirements
+### Before you start
 
-- Windows 11 x64 is the tested beta target. Ollama supports Windows 10 22H2 and newer; Nexus has not yet been tested on Windows 10.
-- The Windows executable requires the free [Microsoft Visual C++ Redistributable (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). Install it directly from Microsoft before starting Nexus on a new system that does not already have the runtime.
-- Ollama must be installed separately for local inference. Its Windows installation requires approximately 4 GB plus space for downloaded models. Qwen2.5 Coder 7B requires about 4.7 GB of download space. RAM/VRAM and speed vary by hardware, model and context.
-- Git is optional. The portable beta uses Qt Widgets raster painting and excludes the Mesa software OpenGL fallback. The full source edition supports optional microphone and Vosk model setup.
+- The portable beta was tested on Windows 11 x64. Windows 10 has not been verified for Nexus.
+- For local inference, install and open [Ollama for Windows](https://ollama.com/download/windows) separately. Keep enough free space for the model you choose.
+- If your system needs it, install the official [Microsoft Visual C++ Redistributable for x64](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+- Python is included. Git is optional. The portable beta uses Qt Widgets raster rendering.
 
-### Run the executable
+### Download and run
 
-When a beta release is available, obtain the portable Windows x64 ZIP and `SHA256SUMS.txt` from that release. Verify the ZIP checksum with `Get-FileHash -Algorithm SHA256 .\NexusDesktop-beta.1-win-x64.zip`. Extract the entire ZIP to a writable folder and keep the `_internal` directory next to `NexusDesktop.exe`. Complete the Microsoft runtime prerequisite if needed. Start the app as a standard user. Choose an installed model and review the setup guide. Python is bundled. The beta executable is unsigned; Windows may display a publisher reputation warning. Use the official repository release and check the published SHA256 before running.
+1. Download the [Windows x64 ZIP](https://github.com/alimertbilgin543-tech/nexus/releases/download/v0.1.0-beta.1/NexusDesktop-beta.1-win-x64.zip) and [SHA256SUMS.txt](https://github.com/alimertbilgin543-tech/nexus/releases/download/v0.1.0-beta.1/SHA256SUMS.txt) from the [beta release](https://github.com/alimertbilgin543-tech/nexus/releases/tag/v0.1.0-beta.1).
+2. In PowerShell, run the following command in the download folder and compare its result with the Windows ZIP entry in `SHA256SUMS.txt`. If they differ, stop and download the ZIP again from the release page.
 
-### Run from source
+   ```powershell
+   Get-FileHash -Algorithm SHA256 .\NexusDesktop-beta.1-win-x64.zip
+   ```
 
-Use Windows with 64-bit Python 3.13, the Python launcher (`py`) and PowerShell. Download the repository as a ZIP and extract it, or clone it with Git. Open PowerShell in the folder containing `nexus_v2_clean.py`. Keep the adjacent `nexus` package in place.
-
-### 1. Choose how to run a model
-
-For local use, install [Ollama for Windows](https://ollama.com/download/windows) and open the app. The setup guide checks the [local Ollama service](https://docs.ollama.com/windows) at `http://127.0.0.1:11434`. You can pick a model in Nexus without running any Ollama commands. Skip this step if you plan to use an OpenAI-compatible server.
-
-### 2. Install and launch
-
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe nexus_v2_clean.py
-```
-
-The first launch opens the setup guide. Choose **Use model** to save your selection or **Skip** to continue. The default language is Turkish. Select English or another supported language in Settings at the bottom left. Open **Tools → Nexus first-time setup** to return to the guide. The portable edition uses a separate `%LOCALAPPDATA%\NexusTextBeta` profile. Existing full-edition profiles retain their saved preferences.
+3. Extract the entire ZIP to a writable folder. Keep `NexusDesktop.exe` beside its `_internal` folder. The EXE is unsigned, so Windows may display a publisher warning.
+4. Start Ollama, then open `NexusDesktop.exe` as a standard user. In the setup guide, choose an installed model. The default interface language is Turkish. Choose English or another language in Settings. The portable edition uses its own `%LOCALAPPDATA%\NexusTextBeta` profile.
 
 If the service is offline, open Ollama and refresh. If you have no models, open **Model library**. The catalog uses rounded sizes from the official [Qwen2.5](https://ollama.com/library/qwen2.5), [Qwen2.5 Coder](https://ollama.com/library/qwen2.5-coder) and [Gemma 3](https://ollama.com/library/gemma3) pages. Open the model link to check its license and current details. Installed sizes come from the local service.
 
 Downloads require confirmation. Nexus uses the local [Ollama pull API](https://docs.ollama.com/api/pull) and shows per-layer progress when available. Stopping closes the request. Ollama may keep partial data. The free space check uses the configured model directory or the default local volume. RAM guidance compares available memory with 1.5 times the model size plus 1 GiB. This rough estimate cannot predict GPU offloading, context usage or speed.
 
-### 3. Try your first task
+### Try your first task
 
 Open **Guided tasks** on a blank conversation. Choose a task, attach files from an allowed folder and prepare the draft. Check the selected model and press **Ctrl+Enter** to send it. PDF summaries require the optional PDF reader and a text layer. For multi-file edits, incomplete model responses are rejected. Use smaller files if the request exceeds the context budget.
 
@@ -71,7 +69,17 @@ Open **Guided tasks** on a blank conversation. Choose a task, attach files from 
 
 For a remote model, select the OpenAI-compatible provider in settings, enter the server's API base URL (for example, `https://llm.example/v1`), model name and any required key. Use HTTPS for remote services. Keep keys out of URLs, source files and prompts.
 
-### Optional components (full source edition)
+## Run the full edition from source
+
+Use Windows with 64-bit Python 3.13, the Python launcher (`py`) and PowerShell. Clone the repository or extract the source ZIP. Open PowerShell in the folder containing `nexus_v2_clean.py` and keep the adjacent `nexus` package in place.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe nexus_v2_clean.py
+```
+
+### Optional components
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-optional.txt

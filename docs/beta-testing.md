@@ -1,12 +1,25 @@
-# Beta feedback
+# First-user beta test
 
-Recruit five Windows/Ollama users after the approved beta becomes available. Use a disposable workspace with fictional files.
+Use [Nexus Desktop v0.1.0-beta.1](https://github.com/alimertbilgin543-tech/nexus/releases/tag/v0.1.0-beta.1) on Windows 11 x64. The goal is to complete a first local Ollama edit safely and independently. Use a disposable folder and the fictional files below.
 
-1. Download the official portable ZIP, verify the checksum, extract all files, check the official Microsoft VC++ x64 runtime prerequisite and open Nexus. Verify that voice and general web-search controls are visibly unavailable. Record download-to-launch time and any security warnings.
-2. Start with Ollama stopped. Try setup, start Ollama and refresh. Select an installed model. If there are no installed models, inspect the library; download only if desired.
-3. Create `shipping.py` and `test_shipping.py` as below. Attach both with Guided tasks → Edit my file. Ask the model to make shipping free at $75 or more, keep the $5 fee below that, and update the test.
-4. Review the changes. Reject once and confirm the originals remain. Repeat, approve both proposed changes, inspect the resulting files and verify the boundary values.
-5. Use Tools → File history to undo the group. Confirm both files equal their original contents. Quit Nexus.
+[Windows download and setup](../README.md#quick-start-on-windows) · [33-second review demo](images/nexus-demo.gif)
+
+## Test in two rounds
+
+1. Start with **two people** on Windows 11 who already have Ollama and a model installed. Ask them to follow the guide independently. If they ask for help, note the first blocked step before helping.
+2. Invite **three more people** after reviewing those first two sessions. If possible, include one person starting without Ollama and record any problems installing it or selecting a first model. For each session, record the Nexus version tested.
+
+## Try the two-file edit
+
+1. Follow the [download and checksum steps](../README.md#download-and-run). Note any runtime or Windows publisher warning. Open Nexus, connect to Ollama and select a model.
+2. Create the two sample files below in an empty folder. Keep an untouched copy of each file outside that folder. In Nexus, grant access to the sample folder only. Start **Guided tasks → Edit my file** and attach both files.
+3. Send this prompt: “Make shipping free on orders of $75 or more. Keep the $5 fee below $75. Update the matching test and preserve the rest of both files.”
+4. Open the proposed diff for each file. **Reject** the proposal once and confirm that both files are identical to the untouched copies.
+5. Request the edit again. Check that the fee is $5 at $74 and $0 at both $75 and $100, and that the test expects those amounts. If both diffs are correct, select both files and approve. Note whether you reached this step without help.
+6. Open **Tools → File history**, select the group and choose **Undo group**. Compare both files with the untouched copies. Note whether you restored both without help.
+7. Stop the test if you see an unexpected write, a crash during a file operation, or a failed restore. Keep the untouched copies and record the step that led to the problem.
+
+### Sample files
 
 `shipping.py`
 
@@ -26,16 +39,22 @@ def test_shipping():
     assert shipping(100) == 0
 ```
 
-| Question | Answer |
-| --- | --- |
-| Windows edition/version and model tag | |
-| Time to launch, first response and first approved edit | |
-| Setup completed without help? | |
-| Diff and proposed content understandable? | |
-| Rejection left both files unchanged? | |
-| Approved edits correct? | |
-| Undo restored both originals? | |
-| Crashes, errors or confusing steps? | |
-| One thing that would make you use Nexus again | |
+## Feedback to send
 
-Target at least 4/5 users completing the task unaided, 5/5 preserving originals on cancellation and restoring them on undo, and zero unexplained writes or crashes. Report anonymized times and counts. Avoid publishing credentials, real filesystem paths, private files or chat histories.
+Copy this short form and use the fictional files for any reproduction.
+
+- Windows 11 version, Nexus version, and Ollama model tag:
+- Was Ollama already installed?
+- Time from download to launch, and from launch to first approved edit:
+- First step that needed help, if any:
+- Reject preserved both originals? Yes / No / Not tried:
+- Both approved edits were correct? Yes / No / Not tried:
+- Undo restored both originals? Yes / No / Not tried:
+- Unexpected writes, crashes, permission messages, or other blockers:
+- One change that would make you use Nexus again:
+
+Share a short error excerpt only when needed. Remove account details, keys, personal paths, files and chat history.
+
+## Targets
+
+Aim for at least 4 of 5 participants to complete the first approve-and-undo flow without help. Check that rejection and undo preserve both originals in all five sessions and that there are zero unexplained writes or crashes. Record missing or unattempted steps separately. These are acceptance targets to evaluate after the sessions.
