@@ -163,6 +163,13 @@ STYLE_TEMPLATE = """
     QDialog QLabel, QMessageBox QLabel { color: @text@; background: transparent; }
     QMessageBox QLabel { padding: 6px; }
     QMessageBox QPushButton, QDialogButtonBox QPushButton { min-width: 72px; }
+    QSlider#memorySlider::groove:horizontal { height: 4px; border-radius: 2px; background: @line@; }
+    QSlider#memorySlider::sub-page:horizontal { background: @muted@; border-radius: 2px; }
+    QSlider#memorySlider::handle:horizontal { width: 12px; margin: -4px 0; border-radius: 6px; background: @text@; }
+    QSlider#memorySlider::handle:horizontal:focus { border: 2px solid @mark@; }
+    QSlider#memorySlider::handle:horizontal:disabled { background: @muted@; }
+    QLabel#memorySplit { padding-top: 8px; border-top: 1px solid @border@; }
+    QLabel#memoryResult { padding: 6px; background-color: @surface@; }
     QLabel#dialogTitle { font-size: 21px; font-weight: 600; }
     QLabel#settingsPageTitle { font-size: 17px; font-weight: 600; }
     QDialog QLabel#settingLabel { color: @muted@; font-size: 13px; }

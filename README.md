@@ -2,19 +2,22 @@
 
 Nexus helps Windows users work with local Ollama models and review proposed file edits before applying them.
 
-**Version 0.1.0-beta.1 · Portable text beta · Windows x64 · GPLv3**
+**Version 0.1.0-beta.2 candidate · Portable text beta · Windows x64 · GPLv3**
 
-This release candidate focuses on local text conversations, the model library, file review, approval and group undo. The portable text beta excludes voice and general web search. URL reading, weather, PDF text extraction, Git tools and configured remote providers remain available. The complete source edition is preserved; optional native speech packages are not distributed as part of this beta. Check [GitHub Releases](https://github.com/alimertbilgin543-tech/nexus/releases) for the verified portable ZIP, corresponding source and SHA256 checksums. If the beta is not listed, run the project from source. See the [changelog](CHANGELOG.md) and [beta test guide](docs/beta-testing.md).
+This release candidate focuses on local text conversations, the model library, file review, approval and group undo. The portable text beta excludes voice and general web search. URL reading, weather, PDF text extraction, Git tools and configured remote providers remain available. The complete source edition is preserved; optional native speech packages are not distributed as part of this beta. The [published beta.1 release](https://github.com/alimertbilgin543-tech/nexus/releases/tag/v0.1.0-beta.1) remains available. Beta 2 is a local candidate. See the [changelog](CHANGELOG.md) and [beta test guide](docs/beta-testing.md).
 
-## Watch a two-file change in Nexus
+## Plan memory for a local model
 
-A sample shop offers free shipping on orders of $75 or more. In this 33-second Windows recording, **Guided tasks** prepares a draft with the shipping function and its tests. Qwen2.5 Coder 7B runs locally through Ollama with automatic web search turned off.
+Open **Settings → Connection → Smart memory** for an installed Ollama model. Automatic lets Ollama choose placement. Low VRAM suggests a GPU layer count and uses a smaller batch. Maximum performance requests all GPU layers. Manual lets you choose the count, including zero for CPU-only. Keep the default if it works for your hardware. Changes take effect after saving Settings. Choose Automatic with mapping unselected to clear the stored override for a model.
 
-![Nexus prepares a two-file draft, shows the proposed changes to shipping.py and test_shipping.py, and lets the user select files for approval](docs/images/nexus-demo.gif)
+Nexus checks the local model identity and Ollama version before applying a saved override. Explicit placement and mapping are verified for Ollama 0.40.26. Other versions use automatic placement after resetting any stale profile. Memory estimates and measured pressure are informational. The application does not reject requests based on estimated memory.
 
-[Watch the full-size demo](docs/images/nexus-demo.gif)
+Opt-in mapping lets Ollama use file-backed model weights where its runtime supports them. The runtime decides whether to map them. Disk I/O can slow inference, and RAM is still needed for weights in use and for working memory. Nexus does not change Windows paging or system settings. KV cache types are Ollama server settings, and individual MoE expert placement is unavailable through this integration.
 
-The recording omits dialogs that show local paths. Both sample files stayed unchanged until the final confirmation. Nexus then wrote the two approved changes. Always check the proposed logic and run your own tests.
+Select a single model in **Tools → Model comparison**, then choose **A/B · Smart memory**. A and B share the model snapshot, prompt, context, seed and output limit. The profile controls placement and batch size. The RAM row shows system-wide usage at first output. VRAM reports Ollama's allocation for the model. Neither reading is a peak. Disk cache and other processes can affect both timings and memory.
+
+For the two-file review workflow, see [the original recording](https://github.com/alimertbilgin543-tech/nexus/blob/0df091d76758551f68777ec7ac77dd77a70abe25/docs/images/nexus-demo.gif).
+
 
 ## What you can do
 
@@ -39,7 +42,7 @@ The recording omits dialogs that show local paths. Both sample files stayed unch
 
 ### Run the executable
 
-When a beta release is available, obtain the portable Windows x64 ZIP and `SHA256SUMS.txt` from that release. Verify the ZIP checksum with `Get-FileHash -Algorithm SHA256 .\NexusDesktop-beta.1-win-x64.zip`. Extract the entire ZIP to a writable folder and keep the `_internal` directory next to `NexusDesktop.exe`. Complete the Microsoft runtime prerequisite if needed. Start the app as a standard user. Choose an installed model and review the setup guide. Python is bundled. The beta executable is unsigned; Windows may display a publisher reputation warning. Use the official repository release and check the published SHA256 before running.
+Use the portable Windows x64 ZIP and its accompanying `SHA256SUMS.txt` from the candidate folder. Verify the ZIP checksum with `Get-FileHash -Algorithm SHA256 .\NexusDesktop-v0.1.0-beta.2-win-x64.zip`. Extract the entire ZIP to a writable folder and keep the `_internal` directory next to `NexusDesktop.exe`. Complete the Microsoft runtime prerequisite if needed. Start the app as a standard user. Choose an installed model and review the setup guide. Python is bundled. The beta executable is unsigned; Windows may display a publisher reputation warning. Check the SHA256 provided with the candidate before running.
 
 ### Run from source
 
@@ -57,7 +60,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe nexus_v2_clean.py
 ```
 
-The first launch opens the setup guide. Choose **Use model** to save your selection or **Skip** to continue. The default language is Turkish. Select English or another supported language in Settings at the bottom left. Open **Tools → Nexus first-time setup** to return to the guide. The portable edition uses a separate `%LOCALAPPDATA%\NexusTextBeta` profile. Existing full-edition profiles retain their saved preferences.
+The first launch opens the setup guide. Choose **Use model** to save your selection or **Skip** to continue. The default language is Turkish. Select English or another supported language in Settings at the bottom left. Open **Tools → Nexus first-time setup** to return to the guide. The portable edition uses a separate `%LOCALAPPDATA%\NexusTextBeta2` profile. The Beta 2 full-source launcher also starts separately in `%LOCALAPPDATA%\NexusBeta2`, leaving other profiles available to the earlier editions.
 
 If the service is offline, open Ollama and refresh. If you have no models, open **Model library**. The catalog uses rounded sizes from the official [Qwen2.5](https://ollama.com/library/qwen2.5), [Qwen2.5 Coder](https://ollama.com/library/qwen2.5-coder) and [Gemma 3](https://ollama.com/library/gemma3) pages. Open the model link to check its license and current details. Installed sizes come from the local service.
 

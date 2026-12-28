@@ -52,6 +52,9 @@ class BenchmarkDialog(LocalDialog):
         header.addWidget(QLabel("Model karşılaştırması", objectName="dialogTitle"), 1)
         self.refresh = QPushButton("Yenile")
         self.refresh.clicked.connect(self.discover)
+        self.placement = QPushButton("A/B · " + ui("Akıllı bellek"))
+        self.placement.clicked.connect(self.open_memory)
+        header.addWidget(self.placement)
         header.addWidget(self.refresh)
         layout.addLayout(header)
         spec = "    ·    ".join(f"{key}  {value}" for key, value in OPTIONS.items())
@@ -66,7 +69,7 @@ class BenchmarkDialog(LocalDialog):
         self.table = QTableWidget(0, 7, objectName="modelComparison")
         self.table.setAccessibleName("Model karşılaştırması")
         self.table.setHorizontalHeaderLabels([
-            ui("Model"), ui("İlk çıktı"), "tok/s", ui("Toplam süre"), "VRAM", "RAM", ui("Durum"),
+            ui("Model"), ui("İlk çıktı"), "tok/s", ui("Toplam süre"), "VRAM", ui("Sistem RAM’i · ilk çıktı"), ui("Durum"),
         ])
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -111,6 +114,21 @@ class BenchmarkDialog(LocalDialog):
         self.table.itemChanged.connect(lambda item: self.sync() if item.column() == 0 else None)
         self.discover()
 
+    def open_memory(self) -> None:
+        from nexus.ui.memory_plan import MemoryDialog
+
+        selected = self._selected()
+        if self.worker or len(selected) != 1:
+            return
+        name = next(iter(selected))
+        config = getattr(getattr(self.parent(), "_agent", None), "config", None)
+        dialog = MemoryDialog(
+            self, name, getattr(config, "NUM_CTX", OPTIONS["num_ctx"]), self.timeout,
+            getattr(config, "MEMORY_PLANS", {}).get(name), self.prompt.toPlainText(), preview=True,
+        )
+        dialog.exec()
+        dialog.deleteLater()
+
     def discover(self) -> None:
         if self.worker is None:
             self._models.clear()
@@ -138,6 +156,8 @@ class BenchmarkDialog(LocalDialog):
             if result.speed is not None:
                 values[1] = locale.toString(result.speed, "f", 2)
             values[2] = locale.toString(result.elapsed, "f", 3) + " s"
+            if result.ram_used is not None:
+                values[4] = locale.toString(result.ram_used / (1024**2), "f", 0) + " MiB"
             if result.vram is not None:
                 values[3] = locale.toString(result.vram / (1024**2), "f", 0) + " MiB"
         for col, value in enumerate([*values, state], 1):
@@ -158,6 +178,7 @@ class BenchmarkDialog(LocalDialog):
 
     def sync(self) -> None:
         idle = self.worker is None
+        self.placement.setEnabled(idle and len(self._selected()) == 1 and bool(self.prompt.toPlainText().strip()))
         self.start.setEnabled(idle and bool(self.prompt.toPlainText().strip()) and bool(self._selected()))
         self.start.setVisible(idle)
         self.stop.setVisible(not idle)

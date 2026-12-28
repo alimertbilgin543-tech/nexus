@@ -2,7 +2,7 @@ name: Windows checks
 
 on:
   push:
-    branches: [main, 'codex/text-beta-release']
+    branches: [main, 'codex/text-beta-release', 'codex/beta2-ci-20261227']
   pull_request:
     branches: [main]
 

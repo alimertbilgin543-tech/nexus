@@ -2021,6 +2021,7 @@ class NexusWindow(WindowLayout, TranscriptView, QMainWindow):
             self._agent.cancel_ollama()
         self._agent.config.HANDS_FREE_PAUSE = dialog.pause_box.value()
         self._agent.config.NUM_CTX = num_ctx
+        self._agent.config.MEMORY_PLANS = dialog.memory_plans
         self._agent.config.NUM_PREDICT = num_predict
         self._agent.config.MULTI_AGENT_ENABLED = multi_agent_enabled
         self._agent.config.save_settings()

@@ -23,6 +23,8 @@ class Measurement:
     speed: float | None
     tokens: int | None
     vram: int | None
+    ram_used: int | None = None
+    ctx: int | None = None
 
 
 def local_model(info: dict) -> bool:
@@ -47,6 +49,7 @@ async def installed(client: httpx.AsyncClient) -> dict[str, str]:
 
 async def measure(
     client: httpx.AsyncClient, model: str, digest: str, prompt: str, timeout: int,
+    *, placement: dict[str, int | bool] | None = None, context: int = 4096,
 ) -> Measurement:
     if not digest or (await installed(client)).get(model) != digest:
         raise ValueError("model")
@@ -56,22 +59,42 @@ async def measure(
     if not local_model(info) or not info.get("model_info", {}).get("general.architecture"):
         raise ValueError("model")
     payload = {"model": model, "prompt": prompt, "options": OPTIONS, "stream": True}
+    controlled = placement is not None
+    if controlled:
+        payload["options"] = {**OPTIONS, "num_ctx": context, **placement}
+        # Both legs start cold. Release only the runner used by this request.
+        payload["keep_alive"] = 0
+    sample = None
+    ram_used = None
     first = None
     final = None
     started = time.perf_counter()
 
     async def generate() -> None:
-        nonlocal first, final
+        nonlocal first, final, sample, ram_used
         async with client.stream("POST", "/api/generate", json=payload, timeout=timeout) as stream:
+            if stream.is_error:
+                await stream.aread()
             stream.raise_for_status()
             async for line in stream.aiter_lines():
                 if not line.strip():
                     continue
                 chunk = json.loads(line)
                 if chunk.get("error"):
-                    raise ValueError("generation")
+                    raise ValueError(str(chunk["error"])[:512])
                 if first is None and (chunk.get("response") or chunk.get("thinking")):
                     first = time.perf_counter() - started
+                    from nexus.core.catalog import ram_snapshot
+
+                    free, total = ram_snapshot()
+                    if free is not None and total:
+                        ram_used = total - free
+                    if controlled:
+                        # Capture while the runner is alive, before keep_alive=0.
+                        try:
+                            sample = await client.get("/api/ps", timeout=2)
+                        except httpx.HTTPError:
+                            sample = None
                 if chunk.get("done"):
                     final = chunk
                     break
@@ -82,22 +105,24 @@ async def measure(
         raise ValueError("stream")
     count = final.get("eval_count")
     duration = final.get("eval_duration")
-    tokens = count if type(count) is int and count > 0 else None
-    speed = tokens * 1e9 / duration if tokens and type(duration) is int and duration > 0 else None
+    tokens = count if type(count) is int and 0 < count < 2**63 else None
+    speed = tokens * 1e9 / duration if tokens and type(duration) is int and 0 < duration < 2**63 else None
     # /api/ps reports model allocation, not peak usage or process RSS.
-    vram = None
+    vram = actual_ctx = None
     try:
-        status = await client.get("/api/ps", timeout=3)
+        status = sample if controlled else await client.get("/api/ps", timeout=3)
         status.raise_for_status()
         for item in status.json()["models"]:
             if item.get("digest") == digest and item.get("name") == model:
+                if type(item.get("context_length")) is int:
+                    actual_ctx = item["context_length"]
                 value = item.get("size_vram")
-                if type(value) is int and value >= 0:
+                if type(value) is int and 0 <= value < 2**63:
                     vram = value
                 break
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
         vram = None
-    return Measurement(model, first, elapsed, speed, tokens, vram)
+    return Measurement(model, first, elapsed, speed, tokens, vram, ram_used, actual_ctx)
 
 
 async def compare(
