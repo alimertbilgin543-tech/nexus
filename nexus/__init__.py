@@ -2,4 +2,4 @@
 # SPDX-FileCopyrightText: 2026 Nexus Desktop contributors
 """Nexus Desktop package."""
 
-__version__ = "0.1.0-beta.1"
+__version__ = "0.1.0-beta.2"

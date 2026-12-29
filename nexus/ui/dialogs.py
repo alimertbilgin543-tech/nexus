@@ -467,6 +467,11 @@ class SettingsDialog(LocalDialog):
         refresh_models.clicked.connect(self._refresh_models)
         model_row.addWidget(refresh_models)
         form.addRow("Yerel model", model_row)
+        self.memory_plans = dict(agent.config.MEMORY_PLANS)
+        self.memory_button = QPushButton("Akıllı bellek")
+        self.memory_button.setAutoDefault(False)
+        self.memory_button.clicked.connect(self._open_memory)
+        form.addRow(self.memory_button)
 
         self.provider_box = Selector()
         self.provider_box.addItem("Ollama (yerel)", "ollama")
@@ -493,6 +498,7 @@ class SettingsDialog(LocalDialog):
         def update_provider_fields() -> None:
             external = self.provider_box.currentData() == "openai"
             connection_form.setRowVisible(model_row, not external)
+            connection_form.setRowVisible(self.memory_button, not external)
             for field in (self.openai_url_box, self.openai_model_box, self.openai_key_box):
                 connection_form.setRowVisible(field, external)
 
@@ -700,6 +706,23 @@ class SettingsDialog(LocalDialog):
                 if item and isinstance(item.widget(), QLabel):
                     item.widget().setObjectName("settingLabel")
         localize(self, agent.config.LANGUAGE)
+
+    def _open_memory(self) -> None:
+        from nexus.ui.memory_plan import MemoryDialog
+
+        name = self.model_box.currentText().strip()
+        dialog = MemoryDialog(self, name, self.num_ctx_box.value(), self.timeout_box.value(),
+                              self.memory_plans.get(name))
+        try:
+            if dialog.exec() == dialog.DialogCode.Accepted:
+                data = dialog.data()
+                if data:
+                    self.memory_plans[name] = data
+                else:
+                    self.memory_plans.pop(name, None)
+                self.num_ctx_box.setValue(dialog.context.value())
+        finally:
+            dialog.deleteLater()
 
     def _match_voice(self) -> None:
         choice = LANGUAGES[self.language_box.currentData()]

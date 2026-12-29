@@ -31,7 +31,7 @@ def text_beta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_profile_and_features(text_beta: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert is_text_beta()
-    assert Path(user_data_directory()) == tmp_path / "NexusTextBeta"
+    assert Path(user_data_directory()) == tmp_path / "NexusTextBeta2"
     monkeypatch.setattr(Config, "_load_endpoint_key", lambda self: None)
     config = Config(AUTO_WEB_SEARCH=True, VOICE_RESPONSE_ENABLED=True)
     config.save_settings()

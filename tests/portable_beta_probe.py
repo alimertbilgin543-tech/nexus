@@ -16,7 +16,7 @@ from nexus.core.edition import is_text_beta
 
 def main() -> None:
     assert is_text_beta()
-    assert Path(user_data_directory()).name == "NexusTextBeta"
+    assert Path(user_data_directory()).name == "NexusTextBeta2"
     config = Config()
     assert not config.AUTO_WEB_SEARCH and not config.VOICE_RESPONSE_ENABLED
     for name in ("vosk", "pygame", "pyaudio", "speech_recognition", "edge_tts", "ddgs", "primp"):

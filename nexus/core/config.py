@@ -22,10 +22,10 @@ def user_data_directory() -> str:
     """Return a stable, per-user data directory on Windows, macOS, and Linux."""
     if os.name == "nt":
         base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
-        name = "NexusTextBeta" if is_text_beta() else "Nexus"
+        name = "NexusTextBeta2" if is_text_beta() else "NexusBeta2"
         return os.path.join(base, name) if base else os.path.join(os.path.expanduser("~"), "AppData", "Local", name)
     base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, "nexus")
+    return os.path.join(base, "nexus-beta2")
 
 
 @dataclass
@@ -38,6 +38,7 @@ class Config:
     THEME: str = "codex_dark"
     AUTO_WEB_SEARCH: bool = False
     NUM_CTX: int = 8192
+    MEMORY_PLANS: dict[str, dict[str, str | int | bool]] = field(default_factory=dict)
     NUM_PREDICT: int = 2048
     MULTI_AGENT_ENABLED: bool = False
     TOKEN_CHAR_RATIO: float = 3.0
@@ -108,6 +109,9 @@ class Config:
             values = Repository(self.ensure_database()).get_setting("app_settings", {})
             if not isinstance(values, dict):
                 return
+            from nexus.core.memory_plan import load_plans
+
+            self.MEMORY_PLANS = load_plans(values.get("memory_plans"))
             language = values.get("language")
             if isinstance(language, str) and language in LANGUAGES:
                 self.LANGUAGE = language
@@ -216,6 +220,7 @@ class Config:
                 "speech_backend": self.SPEECH_BACKEND,
                 "voice_response_enabled": self.VOICE_RESPONSE_ENABLED,
                 "num_ctx": self.NUM_CTX,
+                "memory_plans": self.MEMORY_PLANS,
                 "num_predict": self.NUM_PREDICT,
                 "multi_agent_enabled": self.MULTI_AGENT_ENABLED,
                 "token_char_ratio": self.TOKEN_CHAR_RATIO,

@@ -27,6 +27,8 @@ from nexus.core.labels import label
 from nexus.core.labels import message as local_message
 from nexus.core.languages import LANGUAGES
 from nexus.core.memory import MemoryManager
+from nexus.core.memory_compare import OOM, failure
+from nexus.core.memory_plan import STALE, validated_options
 from nexus.core.model_manager import ModelManager
 from nexus.core.multi_agent import MultiAgentCoordinator
 from nexus.core.providers import OllamaProvider, OpenAICompatibleProvider
@@ -209,6 +211,13 @@ class NexusAgent:
             with self._provider_lock:
                 self._active_openai_providers.discard(provider)
 
+    def _model_error(self, exc: Exception) -> str:
+        if getattr(self.config, "MEMORY_PLANS", None):
+            detail = failure(exc)
+            if detail in (OOM, STALE, "Yetersiz disk alanı"):
+                return label(detail, self.config.LANGUAGE)
+        return local_message(str(exc), self.config.LANGUAGE)
+
     def _ollama_chat(self, **arguments: Any) -> Any:
         if not hasattr(self, "_ollama_client"):
             return ollama.chat(**arguments)
@@ -216,6 +225,20 @@ class NexusAgent:
             if self._ollama_client is None:
                 self._ollama_client = ollama.Client(timeout=max(120, self.config.MODEL_START_TIMEOUT))
             client = self._ollama_client
+        name = str(arguments.get("model", ""))
+        saved = getattr(self.config, "MEMORY_PLANS", {}).get(name)
+        if saved:
+            from nexus.core.benchmark import LOCAL_URL
+
+            transport = getattr(client, "_client", None)
+            if str(getattr(transport, "base_url", "")).rstrip("/") not in (
+                LOCAL_URL, "http://localhost:11434",
+            ):
+                raise ValueError(STALE)
+            options = validated_options(name, saved)
+            arguments["options"] = {**(arguments.get("options") or {}), **options}
+            # Do not unload other people's models. Limit profile residency after use.
+            arguments["keep_alive"] = "30s"
         if arguments.get("stream"):
             return client.chat(**arguments)
         # Yönlendirme ve araç turlarında da bekleme süresini yalnız ilk
@@ -977,7 +1000,7 @@ class NexusAgent:
                     if full:
                         self.memory.push("assistant", "".join(full), conversation_id=conversation_id)
                     return
-                err = local_message(f"Model hatası: {local_message(str(exc), self.config.LANGUAGE)}", self.config.LANGUAGE)
+                err = local_message(f"Model hatası: {self._model_error(exc)}", self.config.LANGUAGE)
                 if isinstance(exc, ModelStartTimeout):
                     err = label(str(exc), self.config.LANGUAGE)
                 print(err, file=sys.stderr)
@@ -1220,7 +1243,7 @@ class NexusAgent:
                 if full:
                     self.memory.save_assistant_response("".join(full), conversation_id)
                 return
-            err = local_message(f"Araç/Model hatası: {local_message(str(exc), self.config.LANGUAGE)}", self.config.LANGUAGE)
+            err = local_message(f"Araç/Model hatası: {self._model_error(exc)}", self.config.LANGUAGE)
             if isinstance(exc, ModelStartTimeout):
                 err = label(str(exc), self.config.LANGUAGE)
             print(err, file=sys.stderr)

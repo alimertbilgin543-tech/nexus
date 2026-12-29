@@ -58,9 +58,9 @@ def local_endpoint() -> bool:
                     LOCAL_URL, "http://localhost:11434", "http://localhost", "http://127.0.0.1")
 
 
-def available_ram() -> int | None:
+def ram_snapshot() -> tuple[int | None, int | None]:
     if os.name != "nt":
-        return None
+        return None, None
 
     class Memory(ctypes.Structure):
         _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32),
@@ -71,10 +71,14 @@ def available_ram() -> int | None:
     info.length = ctypes.sizeof(info)
     try:
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(info)):
-            return info.available
+            return info.available, info.total
     except (AttributeError, OSError):
-        return None
-    return None
+        return None, None
+    return None, None
+
+
+def available_ram() -> int | None:
+    return ram_snapshot()[0]
 
 
 def free_space() -> int | None:

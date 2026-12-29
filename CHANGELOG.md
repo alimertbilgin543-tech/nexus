@@ -1,6 +1,14 @@
 # Changelog
 
-## v0.1.0-beta.1 (candidate)
+## v0.1.0-beta.2
+
+- Add per-model automatic, low-VRAM, maximum-performance and manual placement profiles for local Ollama.
+- Show available RAM, VRAM and disk space, with non-blocking preflight and measured-pressure notices.
+- Offer opt-in file-backed model weights and a controlled same-model A/B comparison.
+- Integrate the memory controls with the existing model settings and 13 interface languages.
+- Use separate Beta 2 profiles for the portable text build and the full source edition.
+
+## v0.1.0-beta.1 (published)
 
 - Start new profiles with automatic web checks disabled. Restore explicit saved choices.
 - Prevent the model classifier from enabling automatic web search when it is disabled.
@@ -13,4 +21,3 @@
 - Keep the full source edition. Exclude voice libraries, the general web-search backend and the Mesa software OpenGL fallback from this beta.
 - Isolate the text-beta profile from existing Nexus settings and conversations.
 
-Distribution is pending completion of third-party compliance and final release approval.

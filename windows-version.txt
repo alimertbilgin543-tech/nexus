@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 VSVersionInfo(
     ffi=FixedFileInfo(
-        filevers=(0, 1, 0, 1),
-        prodvers=(0, 1, 0, 1),
+        filevers=(0, 1, 0, 2),
+        prodvers=(0, 1, 0, 2),
         mask=0x3f,
         flags=0x2,
         OS=0x40004,
@@ -13,11 +13,11 @@ VSVersionInfo(
     kids=[
         StringFileInfo([StringTable('040904B0', [
             StringStruct('FileDescription', 'Nexus Desktop Beta'),
-            StringStruct('FileVersion', '0.1.0-beta.1'),
+            StringStruct('FileVersion', '0.1.0-beta.2'),
             StringStruct('InternalName', 'NexusDesktop'),
             StringStruct('OriginalFilename', 'NexusDesktop.exe'),
             StringStruct('ProductName', 'Nexus Desktop'),
-            StringStruct('ProductVersion', '0.1.0-beta.1'),
+            StringStruct('ProductVersion', '0.1.0-beta.2'),
         ])]),
         VarFileInfo([VarStruct('Translation', [1033, 1200])]),
     ],
